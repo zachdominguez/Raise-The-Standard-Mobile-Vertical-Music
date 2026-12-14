@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Raise the Standard: Lanyard Launch</title>
+  <meta name="description" content="Play Raise the Standard: Lanyard Launch, a 1987 retro arcade game inspired by Shinobi's bonus stage. Toss APA lanyards onto passing pilots while avoiding travelers!" />
+  <link rel="preload" as="image" href="menu_bg.png?v=4" />
+  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='10,0 100,49 9,100 75.5,49' fill='%23ec1c24'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <main class="arcade-cabinet" id="arcadeCabinet">
+    <section class="screen-bezel" aria-label="Arcade Game Viewport">
+      <div class="crt-frame" id="crtFrame">
+        <canvas id="gameCanvas" width="480" height="270" aria-label="Raise the Standard: Lanyard Launch Arcade Canvas"></canvas>
+
+        <!-- Simplified Retro Arcade Start Menu -->
+        <div class="start-menu-overlay" id="startMenuOverlay" role="region" aria-label="Start Menu">
+          <button id="btnStartGame" class="menu-start-btn" type="button">PLAY</button>
+          <button id="btnHowToPlay" class="menu-sub-btn" type="button">HOW TO PLAY</button>
+        </div>
+
+        <!-- Animated Explainer Video Skip Control -->
+        <div class="explainer-overlay hidden" id="explainerOverlay" role="region" aria-label="Explainer Video Controls">
+          <button id="btnSkipExplainer" class="skip-video-btn" type="button">SKIP</button>
+        </div>
+
+        <!-- Mission Results Screen Action Overlay -->
+        <div class="results-menu-overlay hidden" id="resultsMenuOverlay" role="region" aria-label="Round Finished Actions">
+          <button id="btnPlayAgain" class="menu-start-btn compact" type="button">&#9654; PLAY AGAIN</button>
+          <button id="btnMainMenu" class="menu-sub-btn compact-sub" type="button">MENU</button>
+        </div>
+
+        <div class="crt-overlay" id="crtOverlay" aria-hidden="true"></div>
+        <div class="crt-vignette" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <footer class="cabinet-footer" aria-label="Controls Reference">
+      <div class="control-hints">
+        <span>AIM: <kbd>MOUSE</kbd> or <kbd>ARROWS</kbd></span>
+        <span class="sep">&bull;</span>
+        <span>THROW: <kbd>CLICK</kbd> or <kbd>SPACE</kbd></span>
+      </div>
+      <div class="mobile-controls" id="mobileControls" aria-label="Touch Controls">
+        <button id="btnLeft" class="touch-pad-btn" type="button" aria-label="Move Left">&lsaquo;</button>
+        <button id="btnThrow" class="touch-throw-btn" type="button" aria-label="Throw Lanyard">THROW</button>
+        <button id="btnRight" class="touch-pad-btn" type="button" aria-label="Move Right">&rsaquo;</button>
+      </div>
+    </footer>
+  </main>
+
+  <script src="sprites.js?v=10"></script>
+  <script src="audio.js?v=7"></script>
+  <script src="entities.js?v=7"></script>
+  <script src="intro.js?v=26"></script>
+  <script src="game.js?v=13"></script>
+</body>
+</html>

@@ -1,0 +1,838 @@
+// ============================================================================
+// entities.js — 3-Lane Airport Entities, 3D Projectiles, Reactions & FX
+// ============================================================================
+
+(function () {
+window.APA = window.APA || {};
+const { GAME_W, drawPixelText } = window.APA;
+
+const LANES = [
+  // Lane 0: Far background near terminal windows
+  { index: 0, yBase: 164, scale: 0.58, zCenter: 0.90, zMin: 0.78, zMax: 1.00, speedMul: 0.74 },
+  // Lane 1: Mid-ground concourse walkway
+  { index: 1, yBase: 198, scale: 0.80, zCenter: 0.62, zMin: 0.50, zMax: 0.74, speedMul: 0.98 },
+  // Lane 2: Foreground near player
+  { index: 2, yBase: 240, scale: 1.08, zCenter: 0.34, zMin: 0.22, zMax: 0.46, speedMul: 1.24 },
+];
+
+const TRAVELER_TYPES = ['coffee', 'stroller', 'suitcase', 'tourist', 'phone', 'wheelchair'];
+
+// --- Character Entity (Pilot or Traveler) ---
+class Character {
+  constructor({ isPilot, variantIndex, travelerType, laneIndex, dir, speed }) {
+    this.isPilot = isPilot;
+    this.variantIndex = variantIndex || 0;
+    this.travelerType = travelerType || 'coffee';
+    this.laneIndex = laneIndex;
+    this.lane = LANES[laneIndex];
+    this.dir = dir; // 1 = left->right, -1 = right->left
+    this.baseSpeed = speed;
+    this.speed = speed;
+
+    this.x = dir === 1 ? -34 * this.lane.scale : GAME_W + 34 * this.lane.scale;
+    this.y = this.lane.yBase;
+
+    this.animTime = Math.random() * 10;
+    this.hasLanyard = false; // Persistent lanyard for hit pilots
+    this.wasHit = false;     // Hit state for travelers
+    this.hitTimer = 0;
+    this.hitFlash = 0;
+    this.jumpOffset = 0;
+    this.bubbleText = '';
+    this.bubbleTimer = 0;
+    this.bubbleColor = '#ffffff';
+    this.alive = true;
+
+    // Randomly select ~38% of travelers to stop mid-terminal, pause, and turn around!
+    this.willTurnAround = !isPilot && Math.random() < 0.38;
+    this.hasTurnedAround = false;
+    this.turnX = 75 + Math.random() * (GAME_W - 150);
+    this.turnPauseTimer = 0;
+    this.turnPauseDuration = 0;
+  }
+
+  getHitWidth() {
+    if (this.isPilot) return 15 * this.lane.scale;
+    if (this.travelerType === 'stroller' || this.travelerType === 'wheelchair') return 21 * this.lane.scale;
+    return 13 * this.lane.scale;
+  }
+
+  getChestY() {
+    return this.y - 36 * this.lane.scale;
+  }
+
+  getHitYBounds() {
+    const s = this.lane.scale;
+    return {
+      top: this.y - 54 * s,
+      bottom: this.y + 4 * s,
+    };
+  }
+
+  onPilotHit() {
+    this.hasLanyard = true;
+    this.hitFlash = 0.32;
+    this.hitTimer = 0;
+    this.speed = this.baseSpeed * 1.12;
+  }
+
+  onTravelerHit() {
+    this.wasHit = true;
+    this.turnPauseTimer = 0;
+    this.hitFlash = 0.38;
+    this.hitTimer = 0;
+    switch (this.travelerType) {
+      case 'coffee':
+        this.bubbleText = 'MY COFFEE!';
+        this.bubbleColor = '#ffe082';
+        this.speed = this.baseSpeed * 1.18;
+        break;
+      case 'stroller':
+        this.bubbleText = 'WAHHH!';
+        this.bubbleColor = '#8be8ff';
+        this.speed = this.baseSpeed * 1.48; // Parent hurries off!
+        break;
+      case 'suitcase':
+        this.bubbleText = 'WHOA!!';
+        this.bubbleColor = '#ffb74d';
+        this.speed = this.baseSpeed * 0.55; // Stumbles first, then speeds up
+        break;
+      case 'tourist':
+        this.bubbleText = '#!@%';
+        this.bubbleColor = '#ff8a80';
+        this.speed = this.baseSpeed * 1.22;
+        break;
+      case 'phone':
+        this.bubbleText = '?!';
+        this.bubbleColor = '#80f4ff';
+        this.speed = this.baseSpeed * 1.15;
+        break;
+      case 'wheelchair':
+        this.bubbleText = 'OH MY!';
+        this.bubbleColor = '#e6b8ff';
+        this.speed = this.baseSpeed * 1.38; // Worker hurries her safely forward!
+        break;
+    }
+    this.bubbleTimer = 1.65;
+  }
+
+  update(dt, rushMul = 1.0) {
+    if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
+    if (this.bubbleTimer > 0) this.bubbleTimer = Math.max(0, this.bubbleTimer - dt);
+
+    if (this.wasHit || this.hasLanyard) {
+      this.hitTimer += dt;
+    }
+
+    // Random traveler "wrong gate!" stop, pause, and turn-around behavior
+    if (!this.isPilot && !this.wasHit) {
+      if (this.turnPauseTimer > 0) {
+        this.turnPauseTimer -= dt;
+        this.jumpOffset = 0;
+        if (this.turnPauseTimer <= 0) {
+          this.turnPauseTimer = 0;
+          this.dir *= -1;
+          this.speed = this.baseSpeed * (0.95 + Math.random() * 0.28);
+        }
+        return;
+      } else if (
+        this.willTurnAround &&
+        !this.hasTurnedAround &&
+        ((this.dir === 1 && this.x >= this.turnX) || (this.dir === -1 && this.x <= this.turnX))
+      ) {
+        this.hasTurnedAround = true;
+        this.turnPauseDuration = 0.35 + Math.random() * 0.45;
+        this.turnPauseTimer = this.turnPauseDuration;
+        this.animTime = 0;
+        return;
+      }
+    }
+
+    this.animTime += dt * (this.wasHit || this.hasLanyard ? 9.5 : 6.8) * rushMul;
+
+    // Special hit motion physics per traveler
+    this.jumpOffset = 0;
+    if (this.wasHit) {
+      if (this.travelerType === 'coffee' && this.hitTimer < 0.34) {
+        // Startled upward hop!
+        this.jumpOffset = -Math.sin((this.hitTimer / 0.34) * Math.PI) * 14 * this.lane.scale;
+      } else if (this.travelerType === 'suitcase') {
+        if (this.hitTimer < 0.45) {
+          this.jumpOffset = Math.sin((this.hitTimer / 0.45) * Math.PI) * 3 * this.lane.scale;
+        } else {
+          this.speed = this.baseSpeed * 1.45; // Recovers and hustles off!
+        }
+      } else if (this.travelerType === 'phone' && this.hitTimer < 0.30) {
+        this.jumpOffset = -Math.sin((this.hitTimer / 0.30) * Math.PI) * 9 * this.lane.scale;
+      } else if (this.travelerType === 'tourist' && this.hitTimer < 0.25) {
+        this.jumpOffset = -Math.sin((this.hitTimer / 0.25) * Math.PI) * 7 * this.lane.scale;
+      }
+    } else if (this.hasLanyard && this.hitTimer < 0.22) {
+      // Subtle proud bounce when lanyard snaps on
+      this.jumpOffset = -Math.sin((this.hitTimer / 0.22) * Math.PI) * 5 * this.lane.scale;
+    }
+
+    this.x += this.dir * this.speed * this.lane.speedMul * rushMul * dt;
+
+    const margin = 65 * this.lane.scale;
+    if ((this.dir === 1 && this.x > GAME_W + margin) || (this.dir === -1 && this.x < -margin)) {
+      this.alive = false;
+    }
+  }
+
+  draw(ctx, sprites, nowSec) {
+    const isPausedToTurn = !this.isPilot && !this.wasHit && this.turnPauseTimer > 0;
+    const phase = isPausedToTurn ? 0 : Math.floor(this.animTime) % 4;
+    let img;
+    if (this.isPilot) {
+      const sheet = sprites.pilots[this.variantIndex % sprites.pilots.length];
+      img = this.hasLanyard ? sheet.happy[phase] : sheet.walk[phase];
+    } else {
+      const sheet = sprites.travelers[this.travelerType];
+      img = this.wasHit ? sheet.hit[phase] : sheet.walk[phase];
+    }
+
+    const s = this.lane.scale;
+    const drawW = Math.round(img.width * s);
+    const drawH = Math.round(img.height * s);
+    const drawX = Math.round(this.x);
+    const drawY = Math.round(this.y + this.jumpOffset);
+
+    // Flip sprite just before resuming walk so the turn-around beat reads clearly
+    const renderDir =
+      isPausedToTurn && this.turnPauseTimer < this.turnPauseDuration * 0.35 ? -this.dir : this.dir;
+
+    ctx.save();
+    ctx.translate(drawX, drawY);
+    if (renderDir === -1) ctx.scale(-1, 1);
+
+    // Draw character anchored at feet center
+    ctx.drawImage(img, -Math.round(drawW / 2), -drawH, drawW, drawH);
+
+    // Subtle gleaming wing shimmer on unhitted pilots so they pop cleanly in all 3 lanes!
+    if (this.isPilot && !this.hasLanyard && Math.sin(nowSec * 9 + this.x * 0.05) > 0.72) {
+      ctx.fillStyle = '#ffffff';
+      const gx = Math.round(-4 * s);
+      const gy = Math.round(-37 * s);
+      ctx.fillRect(gx, gy, Math.max(1, Math.round(2 * s)), Math.max(1, Math.round(2 * s)));
+    }
+
+    // PERSISTENT RED-AND-BLUE APA LANYARD AROUND PILOT'S NECK!
+    if (this.isPilot && this.hasLanyard) {
+      const lan = sprites.neckLanyard;
+      const lw = Math.round(lan.width * s * 0.85);
+      const lh = Math.round(lan.height * s * 0.85);
+      // Positioned cleanly over the pilot's white collar & dark navy tie!
+      const lx = Math.round(-5 * s);
+      const ly = Math.round(-44 * s);
+      ctx.drawImage(lan, lx, ly, lw, lh);
+    }
+
+    // Crisp 1987 Sega arcade hit-flash (brightness/alpha flicker — zero bounding-box artifact!)
+    if (this.hitFlash > 0 && Math.floor(this.hitFlash * 28) % 2 === 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.55;
+      ctx.drawImage(img, -Math.round(drawW / 2), -drawH, drawW, drawH);
+      ctx.restore();
+    }
+
+    ctx.restore();
+
+    // Subtle "?" telegraph above a traveler who stopped to turn around
+    if (isPausedToTurn) {
+      const qx = Math.round(this.x);
+      const qy = Math.round(drawY - drawH - 10 + Math.sin(nowSec * 16) * 1.5);
+      drawPixelText(ctx, '?', qx, qy, {
+        scale: 1,
+        color: '#ffe066',
+        outline: '#091124',
+        align: 'center',
+      });
+    }
+
+    // Comic Reaction Speech Bubble above hit travelers (unflipped so text reads cleanly!)
+    if (this.wasHit && this.bubbleTimer > 0 && this.bubbleText) {
+      const bounce = Math.sin(this.hitTimer * 18) * 2;
+      const bx = Math.round(
+        this.x + (this.travelerType === 'stroller' || this.travelerType === 'wheelchair' ? this.dir * 12 * s : 0)
+      );
+      const by = Math.round(drawY - drawH - 12 + bounce);
+      const padX = 5;
+      const textW = this.bubbleText.length * 6;
+      const boxW = textW + padX * 2;
+      const boxH = 12;
+
+      ctx.fillStyle = '#0c1220';
+      ctx.fillRect(bx - Math.round(boxW / 2) - 1, by - 1, boxW + 2, boxH + 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(bx - Math.round(boxW / 2), by, boxW, boxH);
+      // Speech tail
+      ctx.fillStyle = '#0c1220';
+      ctx.fillRect(bx - 2, by + boxH + 1, 4, 3);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(bx - 1, by + boxH, 2, 3);
+
+      const textCol = this.travelerType === 'stroller' ? '#0d6eb8' : '#c91e1e';
+      drawPixelText(ctx, this.bubbleText, bx, by + 3, { scale: 1, color: textCol, align: 'center' });
+    }
+  }
+}
+
+// --- 3D Perspective Thrown Lanyard Projectile (Height & Depth Adjustable!) ---
+class LanyardProjectile {
+  constructor(startX, targetX, targetY = 169) {
+    this.startX = startX;
+    this.targetX = targetX;
+    this.targetY = Math.max(114, Math.min(214, targetY));
+
+    // Normalized elevation: 0 = LOW (Close Lane 2), 0.5 = MID (Lane 1), 1 = HIGH (Far Lane 0)
+    this.elev = Math.max(0, Math.min(1, (206 - this.targetY) / (206 - 138)));
+    this.targetZ = 0.34 + this.elev * (0.90 - 0.34);
+    this.maxZ = Math.min(1.04, this.targetZ + 0.14);
+    this.loft = 6 + this.elev * 22;
+
+    this.startY = 244 - Math.round((this.elev - 0.5) * 10);
+    this.x = startX;
+    this.y = this.startY;
+    this.z = 0;
+    this.prevZ = 0;
+    this.spinFrame = 0;
+    this.alive = true;
+    this.checkedLanes = new Set();
+    this.trail = [];
+  }
+
+  update(dt) {
+    this.prevZ = this.z;
+    this.z += dt * 2.42; // Crisp Shinobi depth travel speed
+    this.spinFrame += dt * 36; // Fast Shinobi shuriken spin!
+
+    const u = this.z / this.targetZ;
+    this.x = this.startX + (this.targetX - this.startX) * Math.min(1, u);
+
+    if (u <= 1) {
+      // Smooth perspective lob from player's hand to exact aimed height/depth!
+      const persp = 1 - Math.pow(1 - u, 2.0);
+      this.y = this.startY + (this.targetY - this.startY) * persp - Math.sin(u * Math.PI) * this.loft;
+    } else {
+      // Gentle gravity drop past the aimed depth so low/mid misses don't snipe distant lanes
+      const over = u - 1;
+      this.y = this.targetY + over * over * 180 + over * 24;
+    }
+
+    this.trail.push({ x: this.x, y: this.y, scale: this.getScale() });
+    if (this.trail.length > 4) this.trail.shift();
+
+    if (this.z >= this.maxZ) {
+      this.alive = false;
+    }
+  }
+
+  getScale() {
+    return Math.max(0.28, 1.24 * (1 - 0.68 * Math.min(1, this.z)));
+  }
+
+  draw(ctx, sprites) {
+    const scale = this.getScale();
+
+    // Subtle ground shadow directly below projectile in perspective
+    const shadowY = 260 + (160 - 260) * Math.min(1, this.z);
+    ctx.fillStyle = 'rgba(0, 10, 26, 0.28)';
+    ctx.fillRect(
+      Math.round(this.x - 10 * scale),
+      Math.round(shadowY),
+      Math.round(20 * scale),
+      Math.max(1, Math.round(3 * scale))
+    );
+
+    // Classic 16-bit motion ghost trail (red & blue energy afterimages!)
+    for (let i = 0; i < this.trail.length - 1; i++) {
+      const tr = this.trail[i];
+      const alpha = (i + 1) * 0.12;
+      ctx.fillStyle = i % 2 === 0 ? `rgba(227, 46, 36, ${alpha})` : `rgba(30, 105, 224, ${alpha})`;
+      const r = Math.max(2, Math.round(8 * tr.scale));
+      ctx.fillRect(Math.round(tr.x - r), Math.round(tr.y - r / 2), r * 2, r);
+    }
+
+    const frameIdx = Math.floor(this.spinFrame) % sprites.lanyardSpin.length;
+    const img = sprites.lanyardSpin[frameIdx];
+    const w = Math.round(img.width * scale);
+    const h = Math.round(img.height * scale);
+    ctx.drawImage(img, Math.round(this.x - w / 2), Math.round(this.y - h / 2), w, h);
+  }
+}
+
+// --- Persistent Floor Spill / Dropped Prop (Coffee Splash, Tumbled Clothes) ---
+class FloorProp {
+  constructor({ type, x, y, laneIndex, scale, dir }) {
+    this.type = type; // 'coffee_spill' | 'flying_sock'
+    this.x = x;
+    this.y = y;
+    this.laneIndex = laneIndex;
+    this.scale = scale;
+    this.dir = dir;
+    this.age = 0;
+    this.maxAge = type === 'coffee_spill' ? 7.5 : 1.1;
+    this.vx = dir * (28 + Math.random() * 26);
+    this.vy = -75 - Math.random() * 35;
+    this.propY = y - 28 * scale;
+    this.landed = false;
+    this.color = Math.random() > 0.5 ? '#ff5c8a' : '#4ecbff';
+  }
+
+  update(dt) {
+    this.age += dt;
+    if (!this.landed) {
+      this.x += this.vx * dt;
+      this.propY += this.vy * dt;
+      this.vy += 290 * dt;
+      if (this.propY >= this.y - 2) {
+        this.propY = this.y - 2;
+        this.landed = true;
+      }
+    }
+  }
+
+  get alive() {
+    return this.age < this.maxAge;
+  }
+
+  draw(ctx) {
+    const s = this.scale;
+    const alpha = this.age > this.maxAge - 1.2 ? Math.max(0, (this.maxAge - this.age) / 1.2) : 1;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    if (this.type === 'coffee_spill') {
+      if (!this.landed) {
+        // Tumbling coffee cup mid-air + brown droplets!
+        ctx.fillStyle = '#f5f7fa';
+        ctx.fillRect(Math.round(this.x - 3 * s), Math.round(this.propY - 4 * s), Math.round(6 * s), Math.round(8 * s));
+        ctx.fillStyle = '#228c4e';
+        ctx.fillRect(Math.round(this.x - 3 * s), Math.round(this.propY - 1 * s), Math.round(6 * s), Math.round(3 * s));
+        ctx.fillStyle = '#5c3416';
+        ctx.fillRect(Math.round(this.x + 3 * s), Math.round(this.propY - 6 * s), Math.round(3 * s), Math.round(3 * s));
+      } else {
+        // Wide brown coffee splash puddle on the terminal tiles + tipped cup!
+        ctx.fillStyle = '#4a270f';
+        ctx.fillRect(Math.round(this.x - 14 * s), Math.round(this.y - 2 * s), Math.round(28 * s), Math.round(5 * s));
+        ctx.fillStyle = '#6e3b17';
+        ctx.fillRect(Math.round(this.x - 10 * s), Math.round(this.y - 3 * s), Math.round(20 * s), Math.round(4 * s));
+        ctx.fillStyle = '#8c5228';
+        ctx.fillRect(Math.round(this.x - 5 * s), Math.round(this.y - 2 * s), Math.round(8 * s), Math.round(1 * s));
+        // Knocked-over cup next to splash
+        ctx.fillStyle = '#f2f5fa';
+        ctx.fillRect(Math.round(this.x + 8 * s), Math.round(this.y - 4 * s), Math.round(7 * s), Math.round(5 * s));
+        ctx.fillStyle = '#228c4e';
+        ctx.fillRect(Math.round(this.x + 10 * s), Math.round(this.y - 4 * s), Math.round(3 * s), Math.round(5 * s));
+        ctx.fillStyle = '#30221a';
+        ctx.fillRect(Math.round(this.x + 15 * s), Math.round(this.y - 3 * s), Math.round(2 * s), Math.round(4 * s));
+      }
+    } else if (this.type === 'flying_sock') {
+      // Popped-out clothes item from suitcase!
+      ctx.fillStyle = this.color;
+      ctx.fillRect(Math.round(this.x - 3 * s), Math.round(this.propY - 3 * s), Math.round(6 * s), Math.round(4 * s));
+      ctx.fillRect(Math.round(this.x), Math.round(this.propY), Math.round(4 * s), Math.round(4 * s));
+    }
+
+    ctx.restore();
+  }
+}
+
+// --- Floating Score Popup & Sparkle Particles ---
+class FloatingPopup {
+  constructor(text, x, y, color = '#ffe052', scale = 1) {
+    this.text = text;
+    this.x = x;
+    this.y = y;
+    this.color = color;
+    this.scale = scale;
+    this.age = 0;
+    this.maxAge = 0.95;
+  }
+
+  update(dt) {
+    this.age += dt;
+    this.y -= 28 * dt;
+  }
+
+  get alive() {
+    return this.age < this.maxAge;
+  }
+
+  draw(ctx) {
+    const alpha = this.age > 0.65 ? Math.max(0, 1 - (this.age - 0.65) / 0.3) : 1;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    drawPixelText(ctx, this.text, this.x, this.y, {
+      scale: this.scale,
+      color: this.color,
+      outline: '#091020',
+      align: 'center',
+    });
+    ctx.restore();
+  }
+}
+
+class Particle {
+  constructor(x, y, vx, vy, color, size = 2, life = 0.5) {
+    this.x = x;
+    this.y = y;
+    this.vx = vx;
+    this.vy = vy;
+    this.color = color;
+    this.size = size;
+    this.age = 0;
+    this.life = life;
+  }
+
+  update(dt) {
+    this.age += dt;
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    this.vy += 120 * dt;
+  }
+
+  get alive() {
+    return this.age < this.life;
+  }
+
+  draw(ctx) {
+    const s = Math.max(1, Math.round(this.size * (1 - this.age / this.life)));
+    ctx.fillStyle = this.color;
+    ctx.fillRect(Math.round(this.x), Math.round(this.y), s, s);
+  }
+}
+
+// --- Destructible Background Potted Palm Plant (Breaks & Falls on Ground if Hit!) ---
+class PottedPlant {
+  constructor(plx) {
+    this.plx = plx;          // Left edge of planter (96, 274, or 448)
+    this.cx = plx + 7;       // Center X (103, 281, or 455)
+    this.baseY = 154;        // Concourse floor base Y
+    this.broken = false;
+    this.breakAge = 0;
+    this.fallDir = plx > GAME_W - 60 ? -1 : 1; // Rightmost plant falls inward onto floor
+  }
+
+  hit(projX) {
+    if (this.broken) return false;
+    this.broken = true;
+    this.breakAge = 0;
+    if (this.plx <= GAME_W - 60 && this.plx >= 60) {
+      this.fallDir = projX >= this.cx ? -1 : 1;
+    }
+    return true;
+  }
+
+  update(dt) {
+    if (this.broken) {
+      this.breakAge += dt;
+    }
+  }
+
+  draw(ctx) {
+    const px = (x, y, w, h, c) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    };
+    const plx = this.plx;
+
+    if (!this.broken) {
+      // Intact Brushed-Metal Planter & Lush 16-bit Airport Palm
+      px(plx, 141, 14, 13, '#58667a');
+      px(plx + 2, 142, 10, 11, '#8c9eb5');
+      px(plx + 3, 142, 3, 10, '#c2d2e6');
+      // Lush palm fronds
+      px(plx + 5, 132, 4, 10, '#1f6e3c');
+      px(plx - 2, 130, 8, 4, '#2da155');
+      px(plx + 8, 129, 8, 4, '#2da155');
+      px(plx + 1, 125, 12, 5, '#42c46d');
+      px(plx + 4, 122, 6, 4, '#6be08f');
+      return;
+    }
+
+    // --- BROKEN STATE: Spilled Soil, Shattered Planter Shards & Toppled Palm on the Floor! ---
+    const dir = this.fallDir;
+    const t = Math.min(1, this.breakAge / 0.34);
+    // Gravity-accelerated topple angle with tiny floor bounce on landing
+    let angle = t * t * (Math.PI / 2 - 0.08);
+    if (this.breakAge > 0.34 && this.breakAge < 0.50) {
+      const b = (this.breakAge - 0.34) / 0.16;
+      angle -= Math.sin(b * Math.PI) * 0.14;
+    }
+
+    // 1. Spilled dark potting soil mound spreading on the concourse floor
+    const dirtSpread = Math.min(1, this.breakAge / 0.25);
+    const dirtW = Math.round(14 + 12 * dirtSpread);
+    const dirtX = dir === 1 ? plx + 1 : plx + 13 - dirtW;
+    px(dirtX, 153, dirtW, 4, '#3d2415');
+    px(dirtX + 2, 152, Math.max(6, dirtW - 4), 3, '#5e3922');
+    px(dirtX + 5, 154, Math.max(4, dirtW - 10), 2, '#7a4d30');
+
+    // 2. Cracked/shattered lower pot chunks scattered on the ground
+    const shardSlide = Math.min(1, this.breakAge / 0.28);
+    // Jagged broken base remnant
+    px(plx + 1, 149, 6, 5, '#58667a');
+    px(plx + 2, 150, 4, 4, '#8c9eb5');
+    px(plx + 2, 150, 2, 3, '#c2d2e6');
+    // Detached broken pot shard knocked outward
+    const s1x = plx + 8 + dir * Math.round(6 * shardSlide);
+    px(s1x, 152, 6, 4, '#58667a');
+    px(s1x + 1, 153, 4, 2, '#8c9eb5');
+    // Second small shard flying the opposite way
+    const s2x = plx + 2 - dir * Math.round(5 * shardSlide);
+    px(s2x, 153, 5, 3, '#58667a');
+    px(s2x + 1, 153, 3, 2, '#c2d2e6');
+
+    // 3. Fallen upper broken planter rim + palm tree toppled onto the ground!
+    ctx.save();
+    ctx.translate(this.cx + dir * 2, 153);
+    ctx.rotate(dir * angle);
+    // Broken upper half of pot attached to root ball
+    px(-6, -8, 12, 7, '#58667a');
+    px(-5, -7, 10, 5, '#8c9eb5');
+    px(-4, -7, 3, 4, '#c2d2e6');
+    // Dark exposed root/soil crack line
+    px(-5, -2, 10, 2, '#4a2c19');
+    // Lush palm fronds toppled sideways
+    px(-2, -19, 4, 11, '#1f6e3c');
+    px(-9, -21, 8, 4, '#2da155');
+    px(1, -22, 8, 4, '#2da155');
+    px(-6, -26, 12, 5, '#42c46d');
+    px(-3, -29, 6, 4, '#6be08f');
+    ctx.restore();
+  }
+}
+
+// --- Destructible "JET COFFEE" Kiosk Sign (Detaches & Falls Down to the Floor if Hit!) ---
+class JetCoffeeSign {
+  constructor() {
+    this.x = 12;
+    this.y = 114;
+    this.w = 70;
+    this.h = 12;
+    this.cx = this.x + this.w / 2; // 47
+    this.cy = this.y + this.h / 2; // 120
+    this.fallen = false;
+    this.vy = 0;
+    this.vx = 0;
+    this.rot = 0;
+    this.vrot = 0;
+    this.bounced = false;
+    this.landed = false;
+  }
+
+  hit(projX) {
+    if (this.fallen) return false;
+    this.fallen = true;
+    this.vy = -22; // tiny upward pop off the brackets before dropping!
+    this.vx = projX >= this.cx ? -14 : 14;
+    this.vrot = projX >= this.cx ? -2.2 : 2.2;
+    return true;
+  }
+
+  update(dt) {
+    if (!this.fallen || this.landed) return;
+    this.vy += 420 * dt;
+    this.cx += this.vx * dt;
+    this.cy += this.vy * dt;
+    this.rot += this.vrot * dt;
+
+    // Keep sign inside left/kiosk floor area
+    this.cx = Math.max(38, Math.min(72, this.cx));
+
+    // Floor impact right in front of the coffee counter (y ≈ 150)
+    if (this.cy >= 149) {
+      this.cy = 149;
+      if (!this.bounced) {
+        this.bounced = true;
+        this.vy = -78;
+        this.vx *= 0.45;
+        this.vrot *= -0.35;
+      } else {
+        this.vy = 0;
+        this.vx = 0;
+        this.vrot = 0;
+        // Settle crooked on the concourse floor so "JET COFFEE" stays clearly readable!
+        this.rot = this.rot >= 0 ? 0.14 : -0.14;
+        this.landed = true;
+      }
+    }
+  }
+
+  draw(ctx) {
+    const px = (x, y, w, h, c) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    };
+
+    ctx.save();
+    ctx.translate(Math.round(this.cx), Math.round(this.cy));
+    if (this.fallen) ctx.rotate(this.rot);
+
+    // Subtle shadow underneath once fallen onto the floor
+    if (this.landed) {
+      ctx.fillStyle = 'rgba(0, 8, 24, 0.34)';
+      ctx.fillRect(-35, 5, 70, 3);
+    }
+
+    // Wooden "JET COFFEE" Signboard + Warm Gold Trim
+    px(-35, -6, 70, 11, '#3b241b');
+    px(-35, 4, 70, 2, '#e39c39');
+    px(-35, -6, 70, 1, '#5c3a2b');
+    drawPixelText(ctx, 'JET COFFEE', 0, -4, { scale: 1, color: '#ffe082', align: 'center' });
+    ctx.restore();
+  }
+}
+
+// --- Destructible Airport Trash Cans Under DEPART Signs (Tip & Spill Trash Out if Hit!) ---
+class AirportTrashCan {
+  constructor(cx) {
+    this.cx = cx;      // Centered beneath DEPART pillar (162 or 332)
+    this.baseY = 154;  // Sits flush on concourse floor at base of pillar
+    this.w = 14;
+    this.h = 18;
+    this.hitState = false;
+    this.hitAge = 0;
+    this.fallDir = 1;
+    this.trashItems = [];
+  }
+
+  hit(projX) {
+    if (this.hitState) return false;
+    this.hitState = true;
+    this.hitAge = 0;
+    this.fallDir = projX >= this.cx ? -1 : 1;
+
+    // Generate 8 colorful 16-bit trash pieces spilling out of the bin mouth!
+    const kinds = ['paper', 'soda_red', 'banana', 'cup', 'bottle', 'paper', 'wrapper', 'soda_red'];
+    this.trashItems = kinds.map((kind, i) => ({
+      kind,
+      x: this.cx + this.fallDir * 4,
+      y: this.baseY - 12 + (i % 3) * 2,
+      vx: this.fallDir * (26 + i * 7 + Math.random() * 18) + (Math.random() - 0.5) * 16,
+      vy: -42 - Math.random() * 48,
+      floorY: 154 + (i % 4),
+      bounced: false,
+      landed: false,
+    }));
+    return true;
+  }
+
+  update(dt) {
+    if (!this.hitState) return;
+    this.hitAge += dt;
+    for (const item of this.trashItems) {
+      if (item.landed) continue;
+      item.vy += 310 * dt;
+      item.x += item.vx * dt;
+      item.y += item.vy * dt;
+      if (item.y >= item.floorY) {
+        item.y = item.floorY;
+        if (!item.bounced) {
+          item.bounced = true;
+          item.vy = -34 - Math.random() * 18;
+          item.vx *= 0.45;
+        } else {
+          item.vx = 0;
+          item.vy = 0;
+          item.landed = true;
+        }
+      }
+    }
+  }
+
+  draw(ctx) {
+    const px = (x, y, w, h, c) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    };
+
+    const drawBinBody = () => {
+      // Classic brushed-steel & airport-navy hooded concourse trash bin (centered at x=0, base y=0)
+      px(-7, -15, 14, 15, '#253145');     // dark outline
+      px(-6, -14, 12, 13, '#6e7f99');     // brushed metal body
+      px(-5, -14, 3, 13, '#a9bad1');      // left specular shine
+      px(3, -14, 3, 13, '#4c5c75');       // right shadow
+      px(-6, -7, 12, 3, '#1a4a99');       // airport blue accent band
+      // Hooded top dome & dark waste slot opening
+      px(-7, -18, 14, 4, '#36455e');
+      px(-6, -19, 12, 2, '#8fa2bd');
+      px(-4, -16, 8, 3, '#0b101c');       // dark trash slot!
+    };
+
+    if (!this.hitState) {
+      // Subtle floor shadow
+      ctx.fillStyle = 'rgba(0, 8, 24, 0.28)';
+      ctx.fillRect(this.cx - 8, this.baseY - 1, 16, 3);
+      ctx.save();
+      ctx.translate(this.cx, this.baseY);
+      drawBinBody();
+      ctx.restore();
+      return;
+    }
+
+    // --- HIT STATE: Tipped Trash Can + Spilled Trash Scattered Across the Floor! ---
+    const dir = this.fallDir;
+    const t = Math.min(1, this.hitAge / 0.28);
+    let angle = t * t * (Math.PI / 2 - 0.12);
+    if (this.hitAge > 0.28 && this.hitAge < 0.44) {
+      const b = (this.hitAge - 0.28) / 0.16;
+      angle -= Math.sin(b * Math.PI) * 0.15;
+    }
+
+    // Floor shadow beneath tipped bin
+    ctx.fillStyle = 'rgba(0, 8, 24, 0.26)';
+    ctx.fillRect(this.cx - 4 + (dir === 1 ? 0 : -14), this.baseY, 20, 3);
+
+    // Tipped trash can body
+    ctx.save();
+    ctx.translate(this.cx, this.baseY);
+    ctx.rotate(dir * angle);
+    drawBinBody();
+    ctx.restore();
+
+    // Spilled pixel trash items tumbling & resting on the concourse floor!
+    for (const item of this.trashItems) {
+      const ix = Math.round(item.x);
+      const iy = Math.round(item.y);
+      if (item.kind === 'paper') {
+        px(ix - 2, iy - 3, 4, 3, '#e8eef5');
+        px(ix - 1, iy - 2, 2, 1, '#9fb0c7');
+      } else if (item.kind === 'soda_red') {
+        px(ix - 2, iy - 3, 5, 3, '#e32e24');
+        px(ix - 1, iy - 3, 1, 3, '#ffffff');
+      } else if (item.kind === 'banana') {
+        px(ix - 3, iy - 2, 6, 2, '#ffd447');
+        px(ix - 2, iy - 3, 3, 2, '#f2b824');
+        px(ix + 2, iy - 2, 1, 1, '#5e3c14');
+      } else if (item.kind === 'cup') {
+        px(ix - 2, iy - 3, 5, 3, '#ffffff');
+        px(ix, iy - 3, 2, 3, '#228c4e');
+      } else if (item.kind === 'bottle') {
+        px(ix - 3, iy - 3, 6, 3, '#52b8ff');
+        px(ix + 2, iy - 2, 2, 1, '#ffffff');
+      } else {
+        // Takeout brown wrapper
+        px(ix - 3, iy - 3, 6, 3, '#b8834d');
+        px(ix - 2, iy - 2, 4, 1, '#7d532a');
+      }
+    }
+  }
+}
+
+Object.assign(window.APA, {
+  LANES,
+  TRAVELER_TYPES,
+  Character,
+  LanyardProjectile,
+  FloorProp,
+  FloatingPopup,
+  Particle,
+  PottedPlant,
+  JetCoffeeSign,
+  AirportTrashCan,
+});
+})();
