@@ -1,5 +1,6 @@
 /* ==========================================================================
    RAISE THE STANDARD: LANYARD LAUNCH — 1987 Sega System 16 Arcade UI
+   Desktop + Native-Feel iOS & Android Mobile Responsive Layout
    ========================================================================== */
 
 @font-face {
@@ -16,6 +17,10 @@
   --apa-gold: #ffd447;
   --text-light: #e8eef8;
   --text-muted: #8ca0c2;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
 }
 
 *,
@@ -28,15 +33,35 @@
 
 html,
 body {
-  width: 100%;
-  height: 100%;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  width: 100dvw;
+  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
   background: radial-gradient(circle at 50% 20%, #14223d 0%, #090e1a 55%, #04060b 100%);
   color: var(--text-light);
   font-family: "Courier New", Courier, ui-monospace, monospace;
   -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
+button {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--apa-gold);
+  outline-offset: 2px;
 }
 
 .arcade-cabinet {
@@ -45,11 +70,122 @@ body {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  height: 100dvh;
   max-width: 1320px;
+  height: 100%;
+  max-height: 100dvh;
   margin: 0 auto;
-  padding: 8px 12px 10px;
+  padding-top: max(8px, var(--safe-top));
+  padding-right: max(12px, var(--safe-right));
+  padding-bottom: max(10px, var(--safe-bottom));
+  padding-left: max(12px, var(--safe-left));
   gap: 8px;
+  overflow: hidden;
+}
+
+/* --- Top Utility Bar (Menu + Sound, Safe-Area Aware) --- */
+.cabinet-topbar {
+  width: 100%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  z-index: 12;
+}
+
+.topbar-left,
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.topbar-btn {
+  appearance: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #e4f0ff;
+  background: linear-gradient(180deg, #1b3469 0%, #0e1d3d 100%);
+  border: 1.5px solid #4873c4;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #071024;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.topbar-btn.muted {
+  color: #ffb8b3;
+  background: linear-gradient(180deg, #4a1919 0%, #260c0c 100%);
+  border-color: #c9473e;
+}
+
+.topbar-btn:active,
+.topbar-btn.is-pressed {
+  transform: translateY(1px);
+  filter: brightness(1.1);
+}
+
+/* --- Mobile Portrait Orientation Prompt (Hidden on Desktop & Landscape) --- */
+.orientation-pill {
+  display: none;
+  width: 100%;
+  max-width: 440px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 0 12px;
+  min-height: 44px;
+  background: rgba(16, 36, 82, 0.85);
+  border: 1.5px solid #3d69c2;
+  border-radius: 8px;
+  color: #cbe3ff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.orientation-icon {
+  font-size: 16px;
+  color: var(--apa-gold);
+  flex-shrink: 0;
+}
+
+.orientation-text {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.orientation-dismiss {
+  appearance: none;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: #9ec0f5;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.orientation-dismiss:active {
+  color: #ffffff;
 }
 
 /* --- Main Arcade Screen Bezel --- */
@@ -57,6 +193,7 @@ body {
   flex: 1 1 auto;
   width: 100%;
   min-height: 0;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -74,12 +211,21 @@ body {
   aspect-ratio: 16 / 9;
   width: 100%;
   max-height: 100%;
-  max-width: calc((100dvh - 58px) * 16 / 9);
+  max-width: calc((100dvh - 116px - var(--safe-top) - var(--safe-bottom)) * 16 / 9);
   background: #000;
   border: 2px solid #04060c;
   border-radius: 6px;
   overflow: hidden;
   box-shadow: 0 0 28px rgba(20, 82, 184, 0.22);
+  contain: layout style paint;
+}
+
+.crt-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
 }
 
 #gameCanvas {
@@ -129,104 +275,116 @@ body {
 .start-menu-overlay {
   position: absolute;
   left: 49.65%;
-  top: 56.5%;
+  top: 55.5%;
   width: 31.5%;
-  height: 31%;
+  height: 38%;
   z-index: 6;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   justify-content: center;
-  gap: clamp(6px, 1.05vw, 10px);
-  padding: clamp(4px, 0.8vw, 8px) 0;
+  gap: clamp(8px, 1.1vw, 12px);
+  padding: clamp(4px, 0.7vw, 8px) 0;
 }
 
 .menu-start-btn {
+  position: relative;
   appearance: none;
   width: 100%;
-  padding: clamp(6px, 1.15vw, 12px) 12px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: clamp(8px, 1.15vw, 12px) 14px;
   font-family: inherit;
-  font-size: clamp(12px, 1.8vw, 19px);
+  font-size: clamp(13px, 1.8vw, 19px);
   font-weight: 900;
   letter-spacing: 0.15em;
   color: #fff8c4;
   background: linear-gradient(180deg, #ef3b31 0%, #c41d15 55%, #8f110b 100%);
   border: 2px solid #ffd447;
-  border-radius: 4px;
+  border-radius: 6px;
   text-shadow: 0 2px 0 #4d0805;
   box-shadow:
     inset 0 2px 0 rgba(255, 255, 255, 0.3),
     0 3px 0 #470704,
-    0 0 14px rgba(239, 59, 49, 0.55);
+    0 0 12px rgba(239, 59, 49, 0.45);
   cursor: pointer;
-  animation: arcadePulse 1.15s ease-in-out infinite;
   transition: transform 0.08s ease, filter 0.12s ease;
 }
 
-.menu-start-btn:hover {
-  filter: brightness(1.12);
-  transform: translateY(-1px);
+/* GPU-composited opacity glow pulse (avoids main-thread box-shadow repaints on mobile) */
+.menu-start-btn::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 7px;
+  box-shadow: 0 0 18px rgba(255, 212, 71, 0.85);
+  opacity: 0.35;
+  pointer-events: none;
+  will-change: opacity;
+  animation: arcadeGlowPulse 1.15s ease-in-out infinite;
 }
 
-.menu-start-btn:active {
+.menu-start-btn:active,
+.menu-start-btn.is-pressed {
   transform: translateY(2px);
+  filter: brightness(1.08);
 }
 
 .menu-start-btn.compact {
   width: auto;
-  padding: clamp(5px, 0.85vw, 8px) clamp(14px, 2vw, 22px);
-  font-size: clamp(10px, 1.3vw, 14px);
-  animation: none;
+  min-height: 44px;
+  padding: 8px clamp(14px, 2vw, 22px);
+  font-size: clamp(12px, 1.3vw, 14px);
 }
 
-@keyframes arcadePulse {
+.menu-start-btn.compact::after {
+  animation: none;
+  opacity: 0;
+}
+
+@keyframes arcadeGlowPulse {
   0%, 100% {
-    box-shadow:
-      inset 0 2px 0 rgba(255, 255, 255, 0.3),
-      0 3px 0 #470704,
-      0 0 10px rgba(255, 212, 71, 0.45);
+    opacity: 0.25;
   }
   50% {
-    box-shadow:
-      inset 0 2px 0 rgba(255, 255, 255, 0.45),
-      0 3px 0 #470704,
-      0 0 20px rgba(255, 212, 71, 0.85);
+    opacity: 0.9;
   }
 }
 
 .menu-sub-btn {
   appearance: none;
-  padding: clamp(5px, 0.85vw, 8px) 10px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: clamp(6px, 0.9vw, 10px) 12px;
   font-family: inherit;
-  font-size: clamp(10px, 1.15vw, 13px);
+  font-size: clamp(11px, 1.15vw, 13px);
   font-weight: 800;
   letter-spacing: 0.1em;
   color: #e4f0ff;
   background: linear-gradient(180deg, #1d4da3 0%, #102d66 100%);
   border: 1.5px solid #5994ff;
-  border-radius: 4px;
+  border-radius: 6px;
   text-shadow: 0 1px 0 #07132e;
   box-shadow: 0 2px 0 #081736;
   cursor: pointer;
   transition: transform 0.08s ease, background 0.12s ease;
 }
 
-.menu-sub-btn:hover {
-  background: linear-gradient(180deg, #2862c7 0%, #173e8a 100%);
-}
-
-.menu-sub-btn:active {
+.menu-sub-btn:active,
+.menu-sub-btn.is-pressed {
   transform: translateY(1px);
+  filter: brightness(1.1);
 }
 
 .menu-sub-btn.compact-sub {
-  padding: clamp(5px, 0.85vw, 8px) clamp(12px, 1.8vw, 18px);
-  font-size: clamp(10px, 1.25vw, 13px);
+  min-height: 44px;
+  padding: 8px clamp(14px, 1.8vw, 20px);
+  font-size: clamp(11px, 1.25vw, 13px);
 }
 
 .menu-meta-row {
   text-align: center;
-  font-size: clamp(9px, 1.1vw, 12px);
+  font-size: clamp(10px, 1.1vw, 12px);
   font-weight: 800;
   letter-spacing: 0.1em;
   color: #82d4ff;
@@ -244,21 +402,26 @@ body {
 
 .skip-video-btn {
   appearance: none;
-  padding: clamp(3px, 0.55vw, 6px) clamp(8px, 1.2vw, 14px);
+  min-width: 84px;
+  min-height: 44px;
+  padding: 6px 18px;
   font-family: inherit;
-  font-size: clamp(9px, 1.15vw, 12px);
+  font-size: clamp(11px, 1.15vw, 13px);
   font-weight: 900;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   color: #fff8c4;
   background: linear-gradient(180deg, #e8352b 0%, #a81710 100%);
   border: 1.5px solid #ffd447;
-  border-radius: 4px;
+  border-radius: 6px;
   box-shadow: 0 2px 0 #4d0805;
   cursor: pointer;
+  transition: transform 0.08s ease, filter 0.12s ease;
 }
 
-.skip-video-btn:hover {
-  filter: brightness(1.12);
+.skip-video-btn:active,
+.skip-video-btn.is-pressed {
+  transform: translateY(1px);
+  filter: brightness(1.1);
 }
 
 /* --- Results Screen Action Overlay --- */
@@ -266,12 +429,13 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 6.2%;
+  bottom: 5.2%;
   z-index: 6;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
+  padding: 0 12px;
 }
 
 /* --- Minimal Footer Controls --- */
@@ -281,13 +445,15 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
 }
 
 .control-hints {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -313,48 +479,285 @@ body {
 
 .mobile-controls {
   display: none;
+  flex-direction: column;
   width: 100%;
   max-width: 440px;
-  gap: 10px;
+  gap: 8px;
+  align-items: center;
+}
+
+.mobile-touch-hint {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #8ab8ff;
+  text-align: center;
+}
+
+.mobile-pad-row {
+  display: flex;
+  width: 100%;
+  gap: 12px;
   align-items: center;
 }
 
 .touch-pad-btn,
 .touch-throw-btn {
   appearance: none;
+  min-width: 44px;
+  min-height: 54px;
   font-family: inherit;
   font-weight: 900;
   color: #fff;
-  border-radius: 8px;
+  border-radius: 10px;
   cursor: pointer;
-  touch-action: manipulation;
+  touch-action: none;
+  transition: transform 0.06s ease, filter 0.08s ease;
 }
 
 .touch-pad-btn {
-  width: 64px;
-  height: 44px;
-  font-size: 26px;
-  background: linear-gradient(180deg, #213966 0%, #101d38 100%);
-  border: 2px solid #4c73ba;
+  width: 72px;
+  font-size: 28px;
+  line-height: 1;
+  background: linear-gradient(180deg, #244075 0%, #101d38 100%);
+  border: 2px solid #527ed1;
+  box-shadow: 0 3px 0 #091224;
 }
 
 .touch-throw-btn {
   flex: 1;
-  height: 44px;
-  font-size: 14px;
-  letter-spacing: 0.12em;
-  background: linear-gradient(180deg, #e83b31 0%, #a81911 100%);
-  border: 2px solid #ff8b83;
+  font-size: 15px;
+  letter-spacing: 0.14em;
+  background: linear-gradient(180deg, #ef3d33 0%, #a81911 100%);
+  border: 2px solid #ffd447;
+  box-shadow: 0 3px 0 #4d0805;
 }
 
-@media (pointer: coarse), (max-width: 720px) {
+.touch-pad-btn:active,
+.touch-pad-btn.is-pressed,
+.touch-throw-btn:active,
+.touch-throw-btn.is-pressed {
+  transform: translateY(2px);
+  filter: brightness(1.16);
+}
+
+/* Hover states strictly scoped to fine-pointer hover-capable devices (prevents sticky hover on touchscreens) */
+@media (hover: hover) and (pointer: fine) {
+  .topbar-btn:hover {
+    background: linear-gradient(180deg, #25478c 0%, #142a57 100%);
+    border-color: #6b99f0;
+  }
+  .topbar-btn.muted:hover {
+    background: linear-gradient(180deg, #632121 0%, #361010 100%);
+  }
+  .menu-start-btn:hover {
+    filter: brightness(1.12);
+    transform: translateY(-1px);
+  }
+  .menu-sub-btn:hover {
+    background: linear-gradient(180deg, #2862c7 0%, #173e8a 100%);
+  }
+  .skip-video-btn:hover {
+    filter: brightness(1.12);
+  }
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  .menu-start-btn::after {
+    animation: none;
+    opacity: 0.45;
+  }
+}
+
+/* ==========================================================================
+   TOUCH & COMPACT MOBILE LAYOUTS
+   ========================================================================== */
+
+@media (pointer: coarse), (max-width: 760px) {
   .control-hints {
     display: none;
   }
-  .mobile-controls {
+}
+
+/* --- Mobile Portrait (e.g. 390x844 iPhone, 360x800 Android) --- */
+@media (max-width: 760px) and (orientation: portrait) {
+  .arcade-cabinet {
+    justify-content: flex-start;
+    padding-top: max(8px, var(--safe-top));
+    padding-right: max(6px, var(--safe-right));
+    padding-bottom: max(12px, var(--safe-bottom));
+    padding-left: max(6px, var(--safe-left));
+    gap: 8px;
+  }
+
+  .arcade-cabinet:not(.orientation-dismissed) .orientation-pill {
     display: flex;
   }
+
+  .screen-bezel {
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    padding: 4px;
+    border-width: 2px;
+    border-radius: 8px;
+  }
+
+  /* Move overlays cleanly below the 16:9 canvas in portrait so 44px+ buttons never overlap canvas HUD/art */
   .crt-frame {
-    max-width: calc((100dvh - 145px) * 16 / 9);
+    aspect-ratio: auto;
+    max-width: 100%;
+    max-height: 100%;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+    contain: none;
+  }
+
+  .crt-screen {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border: 1px solid #04060c;
+    border-radius: 6px;
+    box-shadow: 0 0 24px rgba(20, 82, 184, 0.24);
+  }
+
+  .start-menu-overlay {
+    position: static;
+    width: 100%;
+    max-width: 360px;
+    height: auto;
+    margin-top: 16px;
+    padding: 0;
+    gap: 12px;
+  }
+
+  .menu-start-btn {
+    min-height: 52px;
+    font-size: 17px;
+  }
+
+  .menu-sub-btn {
+    min-height: 48px;
+    font-size: 13px;
+  }
+
+  .menu-meta-row {
+    font-size: 12px;
+    margin-top: 2px;
+  }
+
+  .explainer-overlay {
+    position: static;
+    transform: none;
+    width: 100%;
+    max-width: 360px;
+    margin-top: 14px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .skip-video-btn {
+    width: 100%;
+    min-height: 48px;
+    font-size: 14px;
+  }
+
+  .results-menu-overlay {
+    position: static;
+    width: 100%;
+    max-width: 360px;
+    margin-top: 14px;
+    padding: 0;
+    gap: 12px;
+  }
+
+  .results-menu-overlay .menu-start-btn.compact,
+  .results-menu-overlay .menu-sub-btn.compact-sub {
+    flex: 1;
+    min-height: 50px;
+    font-size: 13px;
+    padding: 10px 12px;
+  }
+
+  /* Show ergonomic mobile thumb deck during active play states */
+  .arcade-cabinet[data-state="READY"] .mobile-controls,
+  .arcade-cabinet[data-state="PLAYING"] .mobile-controls,
+  .arcade-cabinet[data-state="TIMEUP"] .mobile-controls {
+    display: flex;
+  }
+
+  .cabinet-footer {
+    margin-top: auto;
+  }
+}
+
+/* --- Mobile Landscape (e.g. 844x390 iPhone landscape, short viewports) --- */
+@media (max-height: 520px) and (orientation: landscape) {
+  .arcade-cabinet {
+    padding-top: max(6px, var(--safe-top));
+    padding-right: max(8px, var(--safe-right));
+    padding-bottom: max(6px, var(--safe-bottom));
+    padding-left: max(8px, var(--safe-left));
+    gap: 4px;
+  }
+
+  .orientation-pill {
+    display: none !important;
+  }
+
+  /* Float slim 44x44px topbar buttons in safe margins so canvas maximizes full 100dvh height */
+  .cabinet-topbar {
+    position: fixed;
+    top: max(6px, var(--safe-top));
+    left: max(8px, var(--safe-left));
+    right: max(8px, var(--safe-right));
+    width: auto;
+    pointer-events: none;
+  }
+
+  .cabinet-topbar .topbar-btn {
+    pointer-events: auto;
+    background: rgba(14, 29, 61, 0.85);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+
+  .screen-bezel {
+    padding: 4px;
+    border-width: 2px;
+  }
+
+  .crt-frame {
+    max-width: calc((100dvh - 24px - var(--safe-top) - var(--safe-bottom)) * 16 / 9);
+  }
+
+  .start-menu-overlay {
+    top: 52%;
+    height: 44%;
+    gap: 6px;
+    padding: 0;
+  }
+
+  .start-menu-overlay .menu-meta-row {
+    display: none;
+  }
+
+  .results-menu-overlay {
+    bottom: 2.5%;
+    gap: 10px;
+  }
+
+  .cabinet-footer {
+    display: none;
   }
 }

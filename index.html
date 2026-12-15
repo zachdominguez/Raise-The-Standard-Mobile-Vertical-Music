@@ -2,23 +2,47 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#070f24" />
   <title>Raise the Standard: Lanyard Launch</title>
   <meta name="description" content="Play Raise the Standard: Lanyard Launch, a 1987 retro arcade game inspired by Shinobi's bonus stage. Toss APA lanyards onto passing pilots while avoiding travelers!" />
   <link rel="preload" as="image" href="menu_bg.png?v=4" />
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='10,0 100,49 9,100 75.5,49' fill='%23ec1c24'/%3E%3C/svg%3E" />
 </head>
 <body>
-  <main class="arcade-cabinet" id="arcadeCabinet">
+  <main class="arcade-cabinet" id="arcadeCabinet" data-state="INTRO">
+    <header class="cabinet-topbar" id="cabinetTopbar" aria-label="Game Controls">
+      <div class="topbar-left">
+        <button id="menuToggle" class="topbar-btn hidden" type="button" aria-label="Return to Main Menu">MENU</button>
+      </div>
+      <div class="topbar-right">
+        <button id="muteToggle" class="topbar-btn" type="button" aria-pressed="false" aria-label="Toggle Sound">SOUND</button>
+      </div>
+    </header>
+
+    <div class="orientation-pill" id="orientationPrompt" role="status" aria-live="polite">
+      <span class="orientation-icon" aria-hidden="true">&#8635;</span>
+      <span class="orientation-text">ROTATE PHONE FOR WIDER ARCADE VIEW</span>
+      <button id="btnDismissOrientation" class="orientation-dismiss" type="button" aria-label="Dismiss rotate hint">&times;</button>
+    </div>
+
     <section class="screen-bezel" aria-label="Arcade Game Viewport">
       <div class="crt-frame" id="crtFrame">
-        <canvas id="gameCanvas" width="480" height="270" aria-label="Raise the Standard: Lanyard Launch Arcade Canvas"></canvas>
+        <div class="crt-screen" id="crtScreen">
+          <canvas id="gameCanvas" width="480" height="270" aria-label="Raise the Standard: Lanyard Launch Arcade Canvas"></canvas>
+          <div class="crt-overlay" id="crtOverlay" aria-hidden="true"></div>
+          <div class="crt-vignette" aria-hidden="true"></div>
+        </div>
 
         <!-- Simplified Retro Arcade Start Menu -->
         <div class="start-menu-overlay" id="startMenuOverlay" role="region" aria-label="Start Menu">
           <button id="btnStartGame" class="menu-start-btn" type="button">PLAY</button>
           <button id="btnHowToPlay" class="menu-sub-btn" type="button">HOW TO PLAY</button>
+          <div class="menu-meta-row" id="menuHiScore" aria-live="polite"></div>
         </div>
 
         <!-- Animated Explainer Video Skip Control -->
@@ -31,9 +55,6 @@
           <button id="btnPlayAgain" class="menu-start-btn compact" type="button">&#9654; PLAY AGAIN</button>
           <button id="btnMainMenu" class="menu-sub-btn compact-sub" type="button">MENU</button>
         </div>
-
-        <div class="crt-overlay" id="crtOverlay" aria-hidden="true"></div>
-        <div class="crt-vignette" aria-hidden="true"></div>
       </div>
     </section>
 
@@ -42,19 +63,24 @@
         <span>AIM: <kbd>MOUSE</kbd> or <kbd>ARROWS</kbd></span>
         <span class="sep">&bull;</span>
         <span>THROW: <kbd>CLICK</kbd> or <kbd>SPACE</kbd></span>
+        <span class="sep">&bull;</span>
+        <span>AUDIO: <kbd>M</kbd></span>
       </div>
       <div class="mobile-controls" id="mobileControls" aria-label="Touch Controls">
-        <button id="btnLeft" class="touch-pad-btn" type="button" aria-label="Move Left">&lsaquo;</button>
-        <button id="btnThrow" class="touch-throw-btn" type="button" aria-label="Throw Lanyard">THROW</button>
-        <button id="btnRight" class="touch-pad-btn" type="button" aria-label="Move Right">&rsaquo;</button>
+        <div class="mobile-touch-hint">TAP OR DRAG SCREEN TO AIM &amp; THROW</div>
+        <div class="mobile-pad-row">
+          <button id="btnLeft" class="touch-pad-btn" type="button" aria-label="Move Left">&lsaquo;</button>
+          <button id="btnThrow" class="touch-throw-btn" type="button" aria-label="Throw Lanyard">THROW</button>
+          <button id="btnRight" class="touch-pad-btn" type="button" aria-label="Move Right">&rsaquo;</button>
+        </div>
       </div>
     </footer>
   </main>
 
   <script src="sprites.js?v=10"></script>
-  <script src="audio.js?v=7"></script>
+  <script src="audio.js?v=8"></script>
   <script src="entities.js?v=7"></script>
-  <script src="intro.js?v=26"></script>
-  <script src="game.js?v=13"></script>
+  <script src="intro.js?v=27"></script>
+  <script src="game.js?v=14"></script>
 </body>
 </html>

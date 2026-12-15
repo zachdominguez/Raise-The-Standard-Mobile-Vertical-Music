@@ -60,11 +60,14 @@ class IntroScreen {
     if (this.menuBgReady) {
       ctx.drawImage(this.menuBg, 0, 0, GAME_W, GAME_H);
     } else {
-      const bg = ctx.createLinearGradient(0, 0, GAME_W, GAME_H);
-      bg.addColorStop(0, '#070f24');
-      bg.addColorStop(0.55, '#0d1d47');
-      bg.addColorStop(1, '#122659');
-      ctx.fillStyle = bg;
+      if (!this._bgGrad) {
+        const bg = ctx.createLinearGradient(0, 0, GAME_W, GAME_H);
+        bg.addColorStop(0, '#070f24');
+        bg.addColorStop(0.55, '#0d1d47');
+        bg.addColorStop(1, '#122659');
+        this._bgGrad = bg;
+      }
+      ctx.fillStyle = this._bgGrad;
       ctx.fillRect(0, 0, GAME_W, GAME_H);
     }
 
@@ -93,11 +96,14 @@ class IntroScreen {
 
     // Subtle dark atmospheric radial vignette behind the right-side title/menu for crisp readability
     // without breaking the continuous background art!
-    const textScrim = ctx.createRadialGradient(314, 128, 22, 314, 128, 178);
-    textScrim.addColorStop(0, 'rgba(5, 11, 28, 0.56)');
-    textScrim.addColorStop(0.65, 'rgba(5, 11, 28, 0.28)');
-    textScrim.addColorStop(1, 'rgba(5, 11, 28, 0.0)');
-    ctx.fillStyle = textScrim;
+    if (!this._textScrim) {
+      const textScrim = ctx.createRadialGradient(314, 128, 22, 314, 128, 178);
+      textScrim.addColorStop(0, 'rgba(5, 11, 28, 0.56)');
+      textScrim.addColorStop(0.65, 'rgba(5, 11, 28, 0.28)');
+      textScrim.addColorStop(1, 'rgba(5, 11, 28, 0.0)');
+      this._textScrim = textScrim;
+    }
+    ctx.fillStyle = this._textScrim;
     ctx.fillRect(160, 0, 320, GAME_H);
 
     // --- 3. Animated 4-Point Anime Sparkles on Pilot's Silver Wings, Cap Badge, Cuff, Clip & Jet! ---
@@ -142,17 +148,30 @@ class IntroScreen {
     ctx.translate(cx, cy);
     ctx.rotate(-0.042); // Energetic slight upward launch angle!
 
-    // Auto-fit large exciting Brush font cleanly across the wider title span (up to 294px wide!)
-    let fontSize = 44;
+    // Auto-fit large exciting Brush font cleanly across the wider title span (cached per font-ready state)
     const fontFamily = '"ArcadeBrush", "Brush Script MT", "Segoe Script", cursive';
-    ctx.font = `400 ${fontSize}px ${fontFamily}`;
-    const measured = ctx.measureText(text).width;
-    const maxW = 294;
-    if (measured > maxW && measured > 0) {
-      fontSize = Math.floor((fontSize * maxW) / measured);
+    const cacheKey = `${text}:${this.brushFontReady ? 1 : 0}`;
+    if (this._brushCacheKey !== cacheKey) {
+      let fontSize = 44;
       ctx.font = `400 ${fontSize}px ${fontFamily}`;
+      const measured = ctx.measureText(text).width;
+      const maxW = 294;
+      if (measured > maxW && measured > 0) {
+        fontSize = Math.floor((fontSize * maxW) / measured);
+      }
+      this._brushCacheKey = cacheKey;
+      this._brushFontSize = fontSize;
+      this._brushFontSpec = `400 ${fontSize}px ${fontFamily}`;
+      const fillGrad = ctx.createLinearGradient(0, -fontSize * 0.48, 0, fontSize * 0.46);
+      fillGrad.addColorStop(0.0, '#fffce0');
+      fillGrad.addColorStop(0.28, '#ffe047');
+      fillGrad.addColorStop(0.62, '#ff8017');
+      fillGrad.addColorStop(1.0, '#e32017');
+      this._brushFillGrad = fillGrad;
     }
 
+    const fontSize = this._brushFontSize;
+    ctx.font = this._brushFontSpec;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
@@ -176,12 +195,7 @@ class IntroScreen {
     ctx.strokeText(text, 0, 0);
 
     // 4. High-energy fiery gold-to-amber-to-crimson vertical brush gradient fill
-    const fillGrad = ctx.createLinearGradient(0, -fontSize * 0.48, 0, fontSize * 0.46);
-    fillGrad.addColorStop(0.0, '#fffce0');
-    fillGrad.addColorStop(0.28, '#ffe047');
-    fillGrad.addColorStop(0.62, '#ff8017');
-    fillGrad.addColorStop(1.0, '#e32017');
-    ctx.fillStyle = fillGrad;
+    ctx.fillStyle = this._brushFillGrad;
     ctx.fillText(text, 0, 0);
 
     // 5. Crisp bright highlight edge along top of brush strokes

@@ -29,12 +29,22 @@ const HI_SCORE_KEY = 'apa_raise_the_standard_hiscore_v1';
 const TOP_SCORES_KEY = 'apa_raise_the_standard_top5_v1';
 const ROUND_DURATION = 30.0;
 const STREAK_TARGET = 7;
+const TARGET_FPS = 60;
+const MIN_FRAME_MS = 1000 / TARGET_FPS - 0.5;
+const MAX_PARTICLES = 90;
 
 class APARaiseTheStandardGame {
   constructor() {
     this.canvas = document.getElementById('gameCanvas');
-    this.ctx = this.canvas.getContext('2d');
+    this.ctx = this.canvas.getContext('2d', { alpha: false }) || this.canvas.getContext('2d');
     this.ctx.imageSmoothingEnabled = false;
+
+    this.cabinetEl = document.getElementById('arcadeCabinet');
+    this._canvasRect = null;
+    this._activePointerId = null;
+    this._rafId = null;
+    this._pausedForVisibility = false;
+    this._boundLoop = (ts) => this._loop(ts);
 
     this.sprites = createSpriteBank();
     this.audio = new ArcadeAudio();
@@ -122,9 +132,10 @@ class APARaiseTheStandardGame {
     this.btnTitle = { x: 256, y: 230, w: 112, h: 24 };
 
     this._bindControls();
+    this._bindViewportAndLifecycle();
     this._syncMenus();
     this._lastTime = performance.now();
-    requestAnimationFrame((ts) => this._loop(ts));
+    this._rafId = requestAnimationFrame(this._boundLoop);
   }
 
   _loadHiScore() {
@@ -186,11 +197,21 @@ class APARaiseTheStandardGame {
   }
 
   // ==========================================================================
-  // INPUT & CABINET CONTROLS
+  // INPUT, VIEWPORT & CABINET CONTROLS
   // ==========================================================================
 
-  _canvasCoords(clientX, clientY) {
-    const rect = this.canvas.getBoundingClientRect();
+  _refreshCanvasRect() {
+    this._canvasRect = this.canvas.getBoundingClientRect();
+    return this._canvasRect;
+  }
+
+  _canvasCoords(clientX, clientY, forceRefresh = false) {
+    const rect = (!forceRefresh && this._canvasRect && this._canvasRect.width > 0)
+      ? this._canvasRect
+      : this._refreshCanvasRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) {
+      return { x: GAME_W / 2, y: 169 };
+    }
     const x = ((clientX - rect.left) / rect.width) * GAME_W;
     const y = ((clientY - rect.top) / rect.height) * GAME_H;
     return { x: Math.max(0, Math.min(GAME_W, x)), y: Math.max(0, Math.min(GAME_H, y)) };
@@ -200,17 +221,78 @@ class APARaiseTheStandardGame {
     return Math.max(114, Math.min(214, y));
   }
 
+  _bindViewportAndLifecycle() {
+    const syncViewport = () => {
+      this._canvasRect = null;
+      if (typeof window !== 'undefined' && (window.scrollX !== 0 || window.scrollY !== 0)) {
+        window.scrollTo(0, 0);
+      }
+      if (this.cabinetEl) {
+        const isLandscape = window.innerWidth > window.innerHeight;
+        this.cabinetEl.classList.toggle('is-landscape', isLandscape);
+        this.cabinetEl.classList.toggle('is-portrait', !isLandscape);
+      }
+    };
+
+    syncViewport();
+    window.addEventListener('resize', syncViewport, { passive: true });
+    window.addEventListener('orientationchange', () => {
+      // Delay slightly so mobile browsers finish updating innerWidth/innerHeight after rotation
+      syncViewport();
+      setTimeout(syncViewport, 120);
+      setTimeout(syncViewport, 320);
+    }, { passive: true });
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncViewport, { passive: true });
+    }
+
+    // Pause animation loop and audio when tab/app is backgrounded to save mobile battery & heat
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this._pausedForVisibility = true;
+        this.keys.left = false;
+        this.keys.right = false;
+        this.keys.up = false;
+        this.keys.down = false;
+        this._activePointerId = null;
+        if (this._rafId !== null) {
+          cancelAnimationFrame(this._rafId);
+          this._rafId = null;
+        }
+        this.audio.suspendForBackground();
+      } else if (this._pausedForVisibility) {
+        this._pausedForVisibility = false;
+        this._canvasRect = null;
+        this.audio.resumeFromBackground();
+        this._lastTime = performance.now();
+        if (this._rafId === null) {
+          this._rafId = requestAnimationFrame(this._boundLoop);
+        }
+      }
+    });
+
+    // Clear stuck held keys if window loses focus
+    window.addEventListener('blur', () => {
+      this.keys.left = false;
+      this.keys.right = false;
+      this.keys.up = false;
+      this.keys.down = false;
+      this._activePointerId = null;
+    });
+  }
+
   _bindControls() {
-    // Mouse Aim (X + Vertical High/Low Y) & Click
-    this.canvas.addEventListener('mousemove', (e) => {
-      const pt = this._canvasCoords(e.clientX, e.clientY);
-      this.targetHandX = Math.max(22, Math.min(GAME_W - 20, pt.x));
-      this.targetAimY = this._clampAimY(pt.y);
-    });
-
-    this.canvas.addEventListener('mousedown', (e) => {
+    // Unified Pointer Events on Canvas (Mouse, Touch, Pen — X + Vertical High/Low Y)
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
-      const pt = this._canvasCoords(e.clientX, e.clientY);
+      this.audio.unlock();
+      this._activePointerId = e.pointerId;
+      if (typeof this.canvas.setPointerCapture === 'function') {
+        try { this.canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      const pt = this._canvasCoords(e.clientX, e.clientY, true);
       this.targetHandX = Math.max(22, Math.min(GAME_W - 20, pt.x));
       this.handX = this.targetHandX;
       this.targetAimY = this._clampAimY(pt.y);
@@ -218,27 +300,24 @@ class APARaiseTheStandardGame {
       this._handlePrimaryAction(pt);
     });
 
-    // Touch Drag & Tap directly on Canvas (X + Vertical High/Low Y)
-    this.canvas.addEventListener('touchstart', (e) => {
-      e.preventDefault();
-      const touch = e.changedTouches[0];
-      if (!touch) return;
-      const pt = this._canvasCoords(touch.clientX, touch.clientY);
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' && e.pointerId !== this._activePointerId) return;
+      const pt = this._canvasCoords(e.clientX, e.clientY);
       this.targetHandX = Math.max(22, Math.min(GAME_W - 20, pt.x));
-      this.handX = this.targetHandX;
       this.targetAimY = this._clampAimY(pt.y);
-      this.aimY = this.targetAimY;
-      this._handlePrimaryAction(pt);
-    }, { passive: false });
+    });
 
-    this.canvas.addEventListener('touchmove', (e) => {
-      e.preventDefault();
-      const touch = e.changedTouches[0];
-      if (!touch) return;
-      const pt = this._canvasCoords(touch.clientX, touch.clientY);
-      this.targetHandX = Math.max(22, Math.min(GAME_W - 20, pt.x));
-      this.targetAimY = this._clampAimY(pt.y);
-    }, { passive: false });
+    const releaseCanvasPointer = (e) => {
+      if (e.pointerId === this._activePointerId) {
+        this._activePointerId = null;
+      }
+    };
+    this.canvas.addEventListener('pointerup', releaseCanvasPointer);
+    this.canvas.addEventListener('pointercancel', releaseCanvasPointer);
+    this.canvas.addEventListener('lostpointercapture', releaseCanvasPointer);
+
+    // Prevent long-press context menu on mobile canvas
+    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     // Keyboard Controls (Left/Right + Up/Down to aim higher/lower!)
     window.addEventListener('keydown', (e) => {
@@ -267,12 +346,34 @@ class APARaiseTheStandardGame {
       if (e.code === 'ArrowDown' || e.code === 'KeyS') this.keys.down = false;
     });
 
-    // Cabinet Header Buttons (Menu, Sound)
+    // Cabinet Header Buttons (Menu, Sound) & Orientation Prompt Dismiss
     const menuBtn = document.getElementById('menuToggle');
     const muteBtn = document.getElementById('muteToggle');
+    const btnDismissOrientation = document.getElementById('btnDismissOrientation');
 
-    if (menuBtn) menuBtn.addEventListener('click', () => this.returnToMenu());
-    if (muteBtn) muteBtn.addEventListener('click', () => this._toggleMute());
+    if (menuBtn) {
+      menuBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.audio.unlock();
+        this.returnToMenu();
+      });
+    }
+    if (muteBtn) {
+      muteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.audio.unlock();
+        this._toggleMute();
+      });
+    }
+    if (btnDismissOrientation) {
+      btnDismissOrientation.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this.cabinetEl) {
+          this.cabinetEl.classList.add('orientation-dismissed');
+        }
+        this._canvasRect = null;
+      });
+    }
 
     // Start Menu, Explainer Skip & Results Overlay Buttons
     const btnStartGame = document.getElementById('btnStartGame');
@@ -296,6 +397,7 @@ class APARaiseTheStandardGame {
     if (btnSkipExplainer) {
       btnSkipExplainer.addEventListener('click', (e) => {
         e.stopPropagation();
+        this.audio.unlock();
         if (this.state !== 'EXPLAINER') return;
         const done = this.explainer.advanceSlide();
         if (done) {
@@ -314,35 +416,61 @@ class APARaiseTheStandardGame {
     if (btnMainMenu) {
       btnMainMenu.addEventListener('click', (e) => {
         e.stopPropagation();
+        this.audio.unlock();
         this.returnToMenu();
       });
     }
 
-    // Mobile On-Screen Controls
+    // Mobile On-Screen Controls (Unified Pointer Events with pointer capture & tactile press class)
     const btnLeft = document.getElementById('btnLeft');
     const btnRight = document.getElementById('btnRight');
     const btnThrow = document.getElementById('btnThrow');
 
     const bindHold = (el, keyName) => {
       if (!el) return;
-      const on = (e) => { e.preventDefault(); this.keys[keyName] = true; };
-      const off = (e) => { e.preventDefault(); this.keys[keyName] = false; };
-      el.addEventListener('touchstart', on, { passive: false });
-      el.addEventListener('touchend', off, { passive: false });
-      el.addEventListener('touchcancel', off, { passive: false });
-      el.addEventListener('mousedown', on);
-      el.addEventListener('mouseup', off);
-      el.addEventListener('mouseleave', off);
+      let heldPointerId = null;
+      const on = (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        e.preventDefault();
+        this.audio.unlock();
+        heldPointerId = e.pointerId;
+        if (typeof el.setPointerCapture === 'function') {
+          try { el.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        this.keys[keyName] = true;
+        el.classList.add('is-pressed');
+      };
+      const off = (e) => {
+        if (heldPointerId !== null && e.pointerId !== undefined && e.pointerId !== heldPointerId) return;
+        heldPointerId = null;
+        this.keys[keyName] = false;
+        el.classList.remove('is-pressed');
+      };
+      el.addEventListener('pointerdown', on);
+      el.addEventListener('pointerup', off);
+      el.addEventListener('pointercancel', off);
+      el.addEventListener('lostpointercapture', off);
+      el.addEventListener('contextmenu', (e) => e.preventDefault());
     };
     bindHold(btnLeft, 'left');
     bindHold(btnRight, 'right');
+
     if (btnThrow) {
       const fire = (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
         e.preventDefault();
+        this.audio.unlock();
+        btnThrow.classList.add('is-pressed');
         this._handlePrimaryAction(null);
       };
-      btnThrow.addEventListener('touchstart', fire, { passive: false });
-      btnThrow.addEventListener('mousedown', fire);
+      const release = () => {
+        btnThrow.classList.remove('is-pressed');
+      };
+      btnThrow.addEventListener('pointerdown', fire);
+      btnThrow.addEventListener('pointerup', release);
+      btnThrow.addEventListener('pointercancel', release);
+      btnThrow.addEventListener('lostpointercapture', release);
+      btnThrow.addEventListener('contextmenu', (e) => e.preventDefault());
     }
   }
 
@@ -353,6 +481,9 @@ class APARaiseTheStandardGame {
     const menuBtn = document.getElementById('menuToggle');
     const hiScoreEl = document.getElementById('menuHiScore');
 
+    if (this.cabinetEl) {
+      this.cabinetEl.dataset.state = this.state;
+    }
     if (hiScoreEl) {
       hiScoreEl.textContent = `HI-SCORE: ${String(this.hiScore).padStart(6, '0')}`;
     }
@@ -368,10 +499,12 @@ class APARaiseTheStandardGame {
     if (menuBtn) {
       menuBtn.classList.toggle('hidden', this.state === 'INTRO');
     }
+    // Canvas size/position may shift when overlays or mobile pad show/hide in portrait
+    this._canvasRect = null;
   }
 
   playFromMenu() {
-    this.audio.ensureInit();
+    this.audio.unlock();
     if (!this.hasSeenExplainer) {
       this.startExplainer();
     } else {
@@ -380,7 +513,7 @@ class APARaiseTheStandardGame {
   }
 
   startExplainer() {
-    this.audio.ensureInit();
+    this.audio.unlock();
     this.audio.stopBGM();
     this.audio.stopAirportAmbience();
     this.hasSeenExplainer = true;
@@ -417,7 +550,7 @@ class APARaiseTheStandardGame {
   }
 
   _handlePrimaryAction(pt) {
-    this.audio.ensureInit();
+    this.audio.unlock();
 
     if (this.state === 'INTRO') {
       this.playFromMenu();
@@ -935,18 +1068,37 @@ class APARaiseTheStandardGame {
   }
 
   // ==========================================================================
-  // MAIN LOOP (60 FPS FIXED-SAFE UPDATE + RENDER)
+  // MAIN LOOP (60 FPS DELTA-TIME PACED UPDATE + RENDER)
   // ==========================================================================
 
+  _compactAlive(arr) {
+    let write = 0;
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i].alive) {
+        arr[write++] = arr[i];
+      }
+    }
+    arr.length = write;
+  }
+
   _loop(ts) {
-    const dt = Math.min(0.05, (ts - this._lastTime) / 1000);
+    if (this._pausedForVisibility) {
+      this._rafId = null;
+      return;
+    }
+
+    this._rafId = requestAnimationFrame(this._boundLoop);
+
+    const elapsedMs = ts - this._lastTime;
+    // Cap pacing to ~60fps so 90Hz/120Hz phones stay silky smooth without overheating
+    if (elapsedMs < MIN_FRAME_MS) return;
+
     this._lastTime = ts;
+    const dt = Math.min(0.05, Math.max(0, elapsedMs / 1000));
     this.nowSec += dt;
 
     this._update(dt);
     this._render();
-
-    requestAnimationFrame((nextTs) => this._loop(nextTs));
   }
 
   _update(dt) {
@@ -1041,7 +1193,7 @@ class APARaiseTheStandardGame {
       for (const ch of this.characters) {
         ch.update(dt, rushMul);
       }
-      this.characters = this.characters.filter((c) => c.alive);
+      this._compactAlive(this.characters);
 
       // Update projectiles & check 3D depth hits
       for (const p of this.projectiles) {
@@ -1053,20 +1205,23 @@ class APARaiseTheStandardGame {
           this.audio.playMiss();
         }
       }
-      this.projectiles = this.projectiles.filter((p) => p.alive);
+      this._compactAlive(this.projectiles);
 
       // Update destructible background props (plants, JET COFFEE sign, trash cans), floor spills, popups, particles
       for (const pl of this.plants) pl.update(dt);
       if (this.coffeeSign) this.coffeeSign.update(dt);
       for (const tc of this.trashCans) tc.update(dt);
       for (const fp of this.floorProps) fp.update(dt);
-      this.floorProps = this.floorProps.filter((fp) => fp.alive);
+      this._compactAlive(this.floorProps);
 
       for (const pop of this.popups) pop.update(dt);
-      this.popups = this.popups.filter((pop) => pop.alive);
+      this._compactAlive(this.popups);
 
+      if (this.particles.length > MAX_PARTICLES) {
+        this.particles.splice(0, this.particles.length - MAX_PARTICLES);
+      }
       for (const pt of this.particles) pt.update(dt);
-      this.particles = this.particles.filter((pt) => pt.alive);
+      this._compactAlive(this.particles);
 
       if (this.timeLeft <= 0) {
         this._finishRound();

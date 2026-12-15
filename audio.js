@@ -19,6 +19,8 @@ class ArcadeAudio {
     this.muted = false;
     this.volume = 0.8;
     this.initialized = false;
+    this.unlocked = false;
+    this._autoUnlockBound = false;
 
     // BGM sequencer state
     this.bgmRunning = false;
@@ -36,6 +38,7 @@ class ArcadeAudio {
     // Speech announcer
     this.preferredVoice = null;
     this._initVoices();
+    this.bindAutoUnlock();
   }
 
   _initVoices() {
@@ -54,9 +57,64 @@ class ArcadeAudio {
     }
   }
 
+  bindAutoUnlock() {
+    if (this._autoUnlockBound || typeof window === 'undefined') return;
+    this._autoUnlockBound = true;
+
+    const handleGesture = () => {
+      this.unlock();
+      // Keep listening if the browser hasn't transitioned to running yet (e.g. iOS Safari)
+      if (this.ctx && this.ctx.state === 'running' && this.unlocked) {
+        window.removeEventListener('touchstart', handleGesture, true);
+        window.removeEventListener('keydown', handleGesture, true);
+      }
+    };
+
+    // Keep pointerdown lightweight in case iOS Safari interrupts AudioContext after app switch
+    window.addEventListener('pointerdown', handleGesture, { capture: true, passive: true });
+    window.addEventListener('touchstart', handleGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', handleGesture, { capture: true, passive: true });
+  }
+
+  unlock() {
+    this.ensureInit();
+    if (!this.ctx) return;
+
+    if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
+      this.ctx.resume().catch(() => {});
+    }
+
+    // Play a 1-sample silent buffer synchronously inside the user gesture to unlock iOS Safari
+    if (!this.unlocked) {
+      try {
+        const silent = this.ctx.createBuffer(1, 1, 22050);
+        const src = this.ctx.createBufferSource();
+        src.buffer = silent;
+        src.connect(this.ctx.destination);
+        src.start(0);
+        this.unlocked = true;
+      } catch (_) {}
+    }
+  }
+
+  suspendForBackground() {
+    if (this.ctx && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {});
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+  }
+
+  resumeFromBackground() {
+    if (this.ctx && !this.muted && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
   ensureInit() {
     if (this.initialized) {
-      if (this.ctx && this.ctx.state === 'suspended') {
+      if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
         this.ctx.resume().catch(() => {});
       }
       return;
@@ -65,6 +123,11 @@ class ArcadeAudio {
     if (!AudioCtx) return;
 
     this.ctx = new AudioCtx();
+    this.ctx.onstatechange = () => {
+      if (this.ctx && this.ctx.state === 'running') {
+        this.unlocked = true;
+      }
+    };
 
     // Master dynamics compressor so BGM + Ambience + SFX + Chimes stay crisp
     const comp = this.ctx.createDynamicsCompressor();
@@ -106,6 +169,10 @@ class ArcadeAudio {
     }
 
     this.initialized = true;
+
+    if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
+      this.ctx.resume().catch(() => {});
+    }
   }
 
   setMuted(muted) {
