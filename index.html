@@ -8,30 +8,31 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#070f24" />
   <title>Raise the Standard: Lanyard Launch</title>
-  <meta name="description" content="Play Raise the Standard: Lanyard Launch — a vertical 1-hand retro arcade game. Toss APA lanyards onto passing pilots while avoiding travelers!" />
+  <meta name="description" content="Play Raise the Standard: Lanyard Launch — a full-screen vertical 1-hand retro arcade game." />
   <link rel="preload" as="image" href="menu_bg.png?v=4" />
-  <link rel="stylesheet" href="style.css?v=8" />
+  <link rel="stylesheet" href="style.css?v=9" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='10,0 100,49 9,100 75.5,49' fill='%23ec1c24'/%3E%3C/svg%3E" />
 </head>
 <body>
   <main class="arcade-cabinet" id="arcadeCabinet" data-state="INTRO">
-    <header class="cabinet-topbar" id="cabinetTopbar" aria-label="Game Controls">
-      <div class="topbar-left">
-        <button id="menuToggle" class="topbar-btn hidden" type="button" aria-label="Return to Main Menu">MENU</button>
-      </div>
-      <div class="topbar-right">
-        <button id="muteToggle" class="topbar-btn" type="button" aria-pressed="false" aria-label="Toggle Sound">SOUND</button>
-      </div>
-    </header>
-
     <section class="screen-bezel" aria-label="Arcade Game Viewport">
       <div class="bezel-stage">
         <div class="crt-frame" id="crtFrame">
           <div class="crt-screen" id="crtScreen">
-            <canvas id="gameCanvas" width="270" height="480" aria-label="Raise the Standard: Lanyard Launch Vertical Arcade Canvas"></canvas>
+            <canvas id="gameCanvas" width="270" height="540" aria-label="Raise the Standard: Lanyard Launch Vertical Arcade Canvas"></canvas>
             <div class="crt-overlay" id="crtOverlay" aria-hidden="true"></div>
             <div class="crt-vignette" aria-hidden="true"></div>
           </div>
+
+          <!-- Top Utility Controls (Hidden completely during Gameplay!) -->
+          <header class="cabinet-topbar" id="cabinetTopbar" aria-label="Game Controls">
+            <div class="topbar-left">
+              <button id="menuToggle" class="topbar-btn hidden" type="button" aria-label="Return to Main Menu">MENU</button>
+            </div>
+            <div class="topbar-right">
+              <button id="muteToggle" class="topbar-btn" type="button" aria-pressed="false" aria-label="Toggle Sound">SOUND</button>
+            </div>
+          </header>
 
           <!-- Simplified Vertical Start Menu (Lower Thumb Zone) -->
           <div class="start-menu-overlay" id="startMenuOverlay" role="region" aria-label="Start Menu">
@@ -53,27 +54,12 @@
         </div>
       </div>
     </section>
-
-    <footer class="cabinet-footer" aria-label="One-Hand Controls">
-      <div class="control-hints">
-        <span>CLICK OR TAP TO THROW</span>
-        <span class="sep">&bull;</span>
-        <span><kbd>M</kbd> SOUND</span>
-      </div>
-      <div class="mobile-controls" id="mobileControls" aria-label="One-Hand Thumb Control">
-        <div class="thumb-pad" id="thumbPad" role="application" aria-label="One-hand thumb aim and throw pad">
-          <div class="thumb-pad-guides" aria-hidden="true"></div>
-          <div class="thumb-pad-label">SLIDE TO AIM &bull; LIFT TO THROW</div>
-          <div class="thumb-puck" id="thumbPuck" aria-hidden="true"></div>
-        </div>
-      </div>
-    </footer>
   </main>
 
-  <script src="sprites.js?v=11"></script>
-  <script src="audio.js?v=8"></script>
-  <script src="entities.js?v=8"></script>
-  <script src="intro.js?v=28"></script>
-  <script src="game.js?v=15"></script>
+  <script src="sprites.js?v=12"></script>
+  <script src="audio.js?v=9"></script>
+  <script src="entities.js?v=9"></script>
+  <script src="intro.js?v=29"></script>
+  <script src="game.js?v=16"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 // ============================================================================
-// game.js — APA Raise the Standard (Vertical 9:16 1-Hand Arcade Engine)
+// game.js — APA Raise the Standard (Full-Screen Vertical 1-Hand Arcade Engine)
 // ============================================================================
 
 (function () {
@@ -10,7 +10,6 @@ const {
   AIM_BOUNDS,
   createSpriteBank,
   drawPixelText,
-  drawApaLogo,
   ArcadeAudio,
   LANES,
   TRAVELER_TYPES,
@@ -22,6 +21,7 @@ const {
   PottedPlant,
   JetCoffeeSign,
   AirportTrashCan,
+  TerminalWindowPane,
   IntroScreen,
   ExplainerVideo,
 } = window.APA;
@@ -32,7 +32,7 @@ const ROUND_DURATION = 30.0;
 const STREAK_TARGET = 7;
 const TARGET_FPS = 60;
 const MIN_FRAME_MS = 1000 / TARGET_FPS - 0.5;
-const MAX_PARTICLES = 90;
+const MAX_PARTICLES = 110;
 
 class APARaiseTheStandardGame {
   constructor() {
@@ -52,7 +52,7 @@ class APARaiseTheStandardGame {
     this.intro = new IntroScreen(this.sprites);
     this.explainer = new ExplainerVideo(this.sprites, this.audio);
 
-    // Load persisted Top 5 High Scores
+    // Load persisted Top 5 High Scores (displayed on Intro & Results screens)
     this.topScores = this._loadTopScores();
     this.hiScore = this.topScores.length > 0 ? this.topScores[0] : 0;
     this.lastRankIndex = -1;
@@ -76,17 +76,15 @@ class APARaiseTheStandardGame {
     this.throwsTotal = 0;
     this.newHiScore = false;
 
-    // Player Hand & Aiming (Horizontal + Vertical High/Low Aim!)
+    // Aiming (Full-Screen 1-Hand Tap & Aim — No Foreground Arm Blocking View!)
     this.handX = GAME_W / 2;
     this.targetHandX = GAME_W / 2;
     this.aimY = AIM_BOUNDS.defaultY;
     this.targetAimY = AIM_BOUNDS.defaultY;
-    this.isThumbAiming = false;
-    this.handAnimTimer = 0;
     this.throwCooldown = 0;
     this.keys = { left: false, right: false, up: false, down: false };
 
-    // Entities
+    // Entities & Destructible Background Props / Individual Breakable Windows
     this.characters = [];
     this.projectiles = [];
     this.floorProps = [];
@@ -95,6 +93,7 @@ class APARaiseTheStandardGame {
     this.plants = [new PottedPlant(88), new PottedPlant(244)];
     this.coffeeSign = new JetCoffeeSign();
     this.trashCans = [new AirportTrashCan(135)];
+    this.windowPanes = this._createWindowPanes();
     this.spawnTimer = 0;
     this.spawnCount = 0;
 
@@ -106,15 +105,14 @@ class APARaiseTheStandardGame {
     this.finalCallBannerTimer = 0;
     this.finalCallTriggered = false;
     this.lastBeepSecond = 6;
-    this.scorePopTimer = 0;
     this.tallyRevealStep = 0;
     this.tallyStepTimer = 0;
 
-    // Dynamic Tarmac / Terminal Details (sized for vertical 270x480)
+    // Dynamic Tarmac / Terminal Details
     this.clouds = [
-      { x: 18, y: 84, w: 30, speed: 3.8 },
-      { x: 174, y: 108, w: 34, speed: 3.0 },
-      { x: 90, y: 120, w: 26, speed: 4.2 },
+      { x: 18, y: 82, w: 30, speed: 3.8 },
+      { x: 174, y: 100, w: 34, speed: 3.0 },
+      { x: 90, y: 122, w: 26, speed: 4.2 },
     ];
     this.tugX = 188;
     this.tugDir = 1;
@@ -134,6 +132,22 @@ class APARaiseTheStandardGame {
     this._syncMenus();
     this._lastTime = performance.now();
     this._rafId = requestAnimationFrame(this._boundLoop);
+  }
+
+  _createWindowPanes() {
+    // 8 individual breakable terminal glass panes (4 upper, 4 lower) framed by mullions & central pillar
+    return [
+      // Upper Row (y: 60..109)
+      new TerminalWindowPane(3, 60, 50, 49),
+      new TerminalWindowPane(56, 60, 50, 49),
+      new TerminalWindowPane(165, 60, 50, 49),
+      new TerminalWindowPane(218, 60, 49, 49),
+      // Lower Row (y: 112..180; left-outer stops cleanly above Jet Coffee fascia)
+      new TerminalWindowPane(3, 112, 50, 56),
+      new TerminalWindowPane(56, 112, 50, 68),
+      new TerminalWindowPane(165, 112, 50, 68),
+      new TerminalWindowPane(218, 112, 49, 68),
+    ];
   }
 
   _loadHiScore() {
@@ -194,7 +208,7 @@ class APARaiseTheStandardGame {
   }
 
   // ==========================================================================
-  // INPUT, VIEWPORT & ONE-HAND CABINET CONTROLS
+  // INPUT, VIEWPORT & 1-HAND DIRECT TAP CONTROLS
   // ==========================================================================
 
   _refreshCanvasRect() {
@@ -215,7 +229,7 @@ class APARaiseTheStandardGame {
   }
 
   _clampHandX(x) {
-    return Math.max(18, Math.min(GAME_W - 18, x));
+    return Math.max(12, Math.min(GAME_W - 12, x));
   }
 
   _clampAimY(y) {
@@ -255,7 +269,6 @@ class APARaiseTheStandardGame {
         this.keys.up = false;
         this.keys.down = false;
         this._activePointerId = null;
-        this.isThumbAiming = false;
         if (this._rafId !== null) {
           cancelAnimationFrame(this._rafId);
           this._rafId = null;
@@ -278,12 +291,11 @@ class APARaiseTheStandardGame {
       this.keys.up = false;
       this.keys.down = false;
       this._activePointerId = null;
-      this.isThumbAiming = false;
     });
   }
 
   _bindControls() {
-    // 1. Direct Tap / Click on Canvas (Instant 1-Thumb Tap-to-Throw anywhere on playfield!)
+    // Direct 1-Hand Tap / Click on Full-Screen Playfield Canvas
     this.canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
@@ -317,78 +329,7 @@ class APARaiseTheStandardGame {
     this.canvas.addEventListener('lostpointercapture', releaseCanvasPointer);
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    // 2. Ergonomic 1-Hand Bottom Thumb Trackpad (Slide to Aim All 3 Lanes • Lift to Throw!)
-    const thumbPad = document.getElementById('thumbPad');
-    const thumbPuck = document.getElementById('thumbPuck');
-    if (thumbPad) {
-      let padPointerId = null;
-      let padRect = null;
-      let originX = 0;
-      let originY = 0;
-      let startHandX = GAME_W / 2;
-      let startAimY = AIM_BOUNDS.defaultY;
-
-      const positionPuck = (clientX, clientY) => {
-        if (!thumbPuck || !padRect || padRect.width <= 0 || padRect.height <= 0) return;
-        const rx = Math.max(18, Math.min(padRect.width - 18, clientX - padRect.left));
-        const ry = Math.max(18, Math.min(padRect.height - 18, clientY - padRect.top));
-        thumbPuck.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%)`;
-      };
-
-      const onPadDown = (e) => {
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
-        e.preventDefault();
-        this.audio.unlock();
-        padPointerId = e.pointerId;
-        padRect = thumbPad.getBoundingClientRect();
-        originX = e.clientX;
-        originY = e.clientY;
-        startHandX = this.targetHandX;
-        startAimY = this.targetAimY;
-        this.isThumbAiming = true;
-
-        if (typeof thumbPad.setPointerCapture === 'function') {
-          try { thumbPad.setPointerCapture(e.pointerId); } catch (_) {}
-        }
-        thumbPad.classList.add('is-aiming', 'has-interacted');
-        positionPuck(e.clientX, e.clientY);
-      };
-
-      const onPadMove = (e) => {
-        if (e.pointerId !== padPointerId || !padRect || padRect.width <= 0 || padRect.height <= 0) return;
-        e.preventDefault();
-        // Relative sensitivity tuned so a comfortable 1-thumb sweep covers 100% of width & all 3 lanes!
-        const dx = e.clientX - originX;
-        const dy = e.clientY - originY;
-        const sensX = (GAME_W / padRect.width) * 1.45;
-        const sensY = ((AIM_BOUNDS.maxY - AIM_BOUNDS.minY) / padRect.height) * 1.45;
-
-        this.targetHandX = this._clampHandX(startHandX + dx * sensX);
-        this.targetAimY = this._clampAimY(startAimY + dy * sensY);
-        positionPuck(e.clientX, e.clientY);
-      };
-
-      const endPad = (e, shouldThrow) => {
-        if (padPointerId === null || (e.pointerId !== undefined && e.pointerId !== padPointerId)) return;
-        padPointerId = null;
-        this.isThumbAiming = false;
-        thumbPad.classList.remove('is-aiming');
-        if (shouldThrow) {
-          this.handX = this.targetHandX;
-          this.aimY = this.targetAimY;
-          this._handlePrimaryAction(null);
-        }
-      };
-
-      thumbPad.addEventListener('pointerdown', onPadDown);
-      thumbPad.addEventListener('pointermove', onPadMove);
-      thumbPad.addEventListener('pointerup', (e) => endPad(e, true));
-      thumbPad.addEventListener('pointercancel', (e) => endPad(e, false));
-      thumbPad.addEventListener('lostpointercapture', (e) => endPad(e, false));
-      thumbPad.addEventListener('contextmenu', (e) => e.preventDefault());
-    }
-
-    // 3. Keyboard Controls (Desktop Support)
+    // Keyboard Controls (Desktop Support)
     window.addEventListener('keydown', (e) => {
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
         this.keys.left = true;
@@ -415,7 +356,7 @@ class APARaiseTheStandardGame {
       if (e.code === 'ArrowDown' || e.code === 'KeyS') this.keys.down = false;
     });
 
-    // 4. Cabinet Header Buttons (Menu, Sound)
+    // Header Menu & Sound Buttons (Hidden during Gameplay States!)
     const menuBtn = document.getElementById('menuToggle');
     const muteBtn = document.getElementById('muteToggle');
 
@@ -434,7 +375,7 @@ class APARaiseTheStandardGame {
       });
     }
 
-    // 5. Simplified Start Menu, Explainer Skip & Results Overlay Buttons
+    // Start Menu, Explainer Skip & Results Overlay Buttons
     const btnStartGame = document.getElementById('btnStartGame');
     const btnHowToPlay = document.getElementById('btnHowToPlay');
     const btnSkipExplainer = document.getElementById('btnSkipExplainer');
@@ -504,7 +445,7 @@ class APARaiseTheStandardGame {
       resultsMenu.classList.toggle('hidden', this.state !== 'RESULTS');
     }
     if (menuBtn) {
-      menuBtn.classList.toggle('hidden', this.state === 'INTRO');
+      menuBtn.classList.toggle('hidden', this.state !== 'EXPLAINER' && this.state !== 'RESULTS');
     }
     this._canvasRect = null;
   }
@@ -535,7 +476,6 @@ class APARaiseTheStandardGame {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try { window.speechSynthesis.cancel(); } catch (_) {}
     }
-    this.isThumbAiming = false;
     this.state = 'INTRO';
     this.stateTimer = 0;
     this._syncMenus();
@@ -604,8 +544,6 @@ class APARaiseTheStandardGame {
     this.targetHandX = GAME_W / 2;
     this.aimY = AIM_BOUNDS.defaultY;
     this.targetAimY = AIM_BOUNDS.defaultY;
-    this.isThumbAiming = false;
-    this.handAnimTimer = 0;
     this.throwCooldown = 0;
 
     this.characters = [];
@@ -616,6 +554,7 @@ class APARaiseTheStandardGame {
     this.plants = [new PottedPlant(88), new PottedPlant(244)];
     this.coffeeSign = new JetCoffeeSign();
     this.trashCans = [new AirportTrashCan(135)];
+    this.windowPanes = this._createWindowPanes();
     this.spawnTimer = 0;
     this.spawnCount = 0;
 
@@ -627,7 +566,6 @@ class APARaiseTheStandardGame {
     this.finalCallTriggered = false;
     this.lastBeepSecond = 6;
     this.readyCountdownStep = 4;
-    this.scorePopTimer = 0;
 
     this.audio.startAirportAmbience();
     this.audio.playPAChime(false);
@@ -637,7 +575,6 @@ class APARaiseTheStandardGame {
   _finishRound() {
     this.state = 'TIMEUP';
     this.stateTimer = 0;
-    this.isThumbAiming = false;
     this.audio.stopBGM();
     this.audio.playTimeUp();
     this.audio.speak('Time up!', { rate: 1.15, pitch: 1.05, priority: true });
@@ -652,8 +589,7 @@ class APARaiseTheStandardGame {
 
   _throwLanyard() {
     if (this.throwCooldown > 0 || this.projectiles.length >= 4) return;
-    this.throwCooldown = 0.17;
-    this.handAnimTimer = 0.22;
+    this.throwCooldown = 0.16;
     this.throwsTotal++;
 
     const proj = new LanyardProjectile(this.handX, this.handX, this.aimY);
@@ -662,38 +598,43 @@ class APARaiseTheStandardGame {
   }
 
   // ==========================================================================
-  // SPAWNER & COLLISION ENGINE (Tuned for Vertical 270px Concourse Width!)
+  // SPAWNER & COLLISION ENGINE (5 Enlarged Rows + Varied Speeds + Breakable Windows!)
   // ==========================================================================
 
   _spawnCharacter() {
     this.spawnCount++;
-    const laneIndex = Math.floor(Math.random() * 3);
+    const laneIndex = Math.floor(Math.random() * LANES.length);
     const dir = Math.random() > 0.5 ? 1 : -1;
 
-    // Keep at least 2 unhit pilots active so 1-handed vertical pace stays lively & fair
+    // Keep at least 3 unhit pilots active across the 5 rows while filling rows with varied travelers!
     const currentPilots = this.characters.filter((c) => c.isPilot && !c.hasLanyard).length;
-    const isPilot = currentPilots < 2 ? true : Math.random() < 0.43;
+    const isPilot = currentPilots < 3 ? true : Math.random() < 0.36;
 
     let speed;
     let travelerType = TRAVELER_TYPES[this.spawnCount % TRAVELER_TYPES.length];
     if (isPilot) {
-      speed = 42 + Math.random() * 24;
+      // Wide pilot speed variety: leisurely stroll -> brisk stride -> hurrying to gate!
+      const tier = Math.random();
+      if (tier < 0.28) speed = 24 + Math.random() * 14;       // Slow leisurely captain (24..38)
+      else if (tier < 0.72) speed = 44 + Math.random() * 22;  // Normal brisk walk (44..66)
+      else speed = 72 + Math.random() * 30;                   // Late-for-gate hustle (72..102)!
     } else {
-      if (Math.random() < 0.4) {
+      if (Math.random() < 0.45) {
         travelerType = TRAVELER_TYPES[Math.floor(Math.random() * TRAVELER_TYPES.length)];
       }
-      if (travelerType === 'suitcase')        speed = 54 + Math.random() * 36;
-      else if (travelerType === 'coffee')     speed = 42 + Math.random() * 32;
-      else if (travelerType === 'phone')      speed = 26 + Math.random() * 36;
-      else if (travelerType === 'stroller')   speed = 28 + Math.random() * 26;
-      else if (travelerType === 'wheelchair') speed = 24 + Math.random() * 22;
-      else                                    speed = 24 + Math.random() * 26;
+      // Varied traveler speeds — wheelchair travelers move fairly slow!
+      if (travelerType === 'wheelchair')      speed = 11 + Math.random() * 10; // Fairly slow gentle roll (11..21)
+      else if (travelerType === 'tourist')    speed = 16 + Math.random() * 22; // Leisurely wandering tourist (16..38)
+      else if (travelerType === 'stroller')   speed = 18 + Math.random() * 20; // Steady parent stroll (18..38)
+      else if (travelerType === 'phone')      speed = 18 + Math.random() * 44; // Slow scroll to distracted brisk (18..62)
+      else if (travelerType === 'coffee')     speed = 42 + Math.random() * 46; // Brisk commuter to power-walk (42..88)
+      else                                    speed = 64 + Math.random() * 54; // Suitcase jogger to full sprint (64..118)!
     }
 
-    // Avoid spawning directly on top of another character entering the same lane/edge
-    const spawnX = dir === 1 ? -34 * LANES[laneIndex].scale : GAME_W + 34 * LANES[laneIndex].scale;
+    const scaleEst = isPilot ? LANES[laneIndex].scale * 1.05 : LANES[laneIndex].scale * 1.18;
+    const spawnX = dir === 1 ? -38 * scaleEst : GAME_W + 38 * scaleEst;
     const tooClose = this.characters.some(
-      (c) => c.laneIndex === laneIndex && Math.abs(c.x - spawnX) < 52 * LANES[laneIndex].scale
+      (c) => c.laneIndex === laneIndex && Math.abs(c.x - spawnX) < 50 * scaleEst
     );
     if (tooClose) return;
 
@@ -709,8 +650,8 @@ class APARaiseTheStandardGame {
   }
 
   _checkProjectileHits(proj) {
-    // Check lanes Front-to-Back (Lane 2 Foreground -> Lane 1 Mid -> Lane 0 Background)
-    for (let li = 2; li >= 0; li--) {
+    // 1. Check all 5 character lanes Front-to-Back (Lane 4 Foreground -> Lane 0 Furthest)
+    for (let li = LANES.length - 1; li >= 0; li--) {
       if (proj.checkedLanes.has(li)) continue;
       const lane = LANES[li];
 
@@ -723,7 +664,7 @@ class APARaiseTheStandardGame {
         let bestDist = Infinity;
         for (const ch of candidates) {
           const dx = Math.abs(proj.x - ch.x);
-          const hitW = ch.getHitWidth() + 6 * lane.scale;
+          const hitW = ch.getHitWidth() + 5 * ch.getScale();
           const yBounds = ch.getHitYBounds();
           if (dx <= hitW && proj.y >= yBounds.top && proj.y <= yBounds.bottom && dx < bestDist) {
             bestDist = dx;
@@ -747,9 +688,9 @@ class APARaiseTheStandardGame {
       }
     }
 
-    // Background Interactive Props along back wall (0 pts given or lost)
-    if (proj.alive && proj.z >= 0.80) {
-      // 1. "JET COFFEE" Kiosk Sign
+    // 2. Destructible Back-Wall Props & Individual Breakable Windows (0 pts given or lost!)
+    if (proj.alive && proj.z >= 0.84) {
+      // A. "JET COFFEE" Kiosk Sign
       if (
         this.coffeeSign &&
         !this.coffeeSign.fallen &&
@@ -763,7 +704,7 @@ class APARaiseTheStandardGame {
         return;
       }
 
-      // 2. Central Airport Trash Can under DEPART pillar
+      // B. Central Airport Trash Can under DEPART pillar
       for (const can of this.trashCans) {
         if (can.hitState) continue;
         if (Math.abs(proj.x - can.cx) <= 13 && proj.y >= 192 && proj.y <= 218) {
@@ -773,7 +714,7 @@ class APARaiseTheStandardGame {
         }
       }
 
-      // 3. Potted Palm Plants
+      // C. Potted Palm Plants
       for (const plant of this.plants) {
         if (plant.broken) continue;
         if (Math.abs(proj.x - plant.cx) <= 13 && proj.y >= 178 && proj.y <= 218) {
@@ -782,6 +723,39 @@ class APARaiseTheStandardGame {
           return;
         }
       }
+
+      // D. Individual Breakable Terminal Windows (0 points, streak untouched!)
+      for (const pane of this.windowPanes) {
+        if (pane.broken) continue;
+        if (pane.contains(proj.x, proj.y)) {
+          proj.alive = false;
+          this._onWindowHit(pane, proj.x, proj.y);
+          return;
+        }
+      }
+    }
+  }
+
+  _onWindowHit(pane, hx, hy) {
+    if (!pane.hit(hx, hy)) return;
+    // Individual window shatters — NO points given or lost, streak untouched!
+    this.audio.playGlassBreak();
+    this.screenShake = Math.max(this.screenShake, 0.08);
+
+    // Sparkling icy-white & sky-blue falling glass shards!
+    const shardCols = ['#ffffff', '#e0f6ff', '#a8e4ff', '#6cc5f7', '#cceeff'];
+    for (let i = 0; i < 18; i++) {
+      this.particles.push(
+        new Particle(
+          hx + (Math.random() - 0.5) * 18,
+          hy + (Math.random() - 0.5) * 16,
+          (Math.random() - 0.5) * 95,
+          -20 - Math.random() * 45,
+          shardCols[i % shardCols.length],
+          i % 3 === 0 ? 3 : 2,
+          0.55 + Math.random() * 0.25
+        )
+      );
     }
   }
 
@@ -880,10 +854,11 @@ class APARaiseTheStandardGame {
     this.streakPips++;
     if (this.streak > this.bestStreak) this.bestStreak = this.streak;
 
+    // Distance-based pilot scoring across 5 rows
     let pts = 100;
     let popLabel = '+100';
     let popColor = '#6eff8e';
-    if (pilot.laneIndex === 2) {
+    if (pilot.laneIndex >= 3) {
       pts = 50;
       popLabel = '+50';
       popColor = '#8dffb3';
@@ -895,7 +870,6 @@ class APARaiseTheStandardGame {
 
     this.pilotPoints += pts;
     this.score += pts;
-    this.scorePopTimer = 0.25;
 
     const colors = ['#ffd447', '#ffffff', '#e32e24', '#3388ff'];
     for (let i = 0; i < 16; i++) {
@@ -906,7 +880,7 @@ class APARaiseTheStandardGame {
       );
     }
 
-    this.popups.push(new FloatingPopup(popLabel, pilot.x, pilot.y - 54 * pilot.lane.scale, popColor, 1));
+    this.popups.push(new FloatingPopup(popLabel, pilot.x, pilot.y - 54 * pilot.getScale(), popColor, 1));
     this.audio.playPilotHit(this.streak);
 
     // 7-IN-A-ROW "RAISE THE STANDARD!" STREAK BONUS!
@@ -918,7 +892,7 @@ class APARaiseTheStandardGame {
       this.screenShake = 0.16;
 
       this.popups.push(
-        new FloatingPopup('+250 BONUS!', pilot.x, pilot.y - 68 * pilot.lane.scale, '#ffd447', 1)
+        new FloatingPopup('+250 BONUS!', pilot.x, pilot.y - 68 * pilot.getScale(), '#ffd447', 1)
       );
 
       for (let i = 0; i < 24; i++) {
@@ -957,17 +931,18 @@ class APARaiseTheStandardGame {
     this.redFlash = 0.34;
     this.screenShake = 0.22;
 
-    this.popups.push(new FloatingPopup('-50', traveler.x, traveler.y - 54 * traveler.lane.scale, '#ff5952', 1));
+    const ts = traveler.getScale();
+    this.popups.push(new FloatingPopup('-50', traveler.x, traveler.y - 54 * ts, '#ff5952', 1));
     this.audio.playTravelerHit(traveler.travelerType);
 
     if (traveler.travelerType === 'coffee') {
       this.floorProps.push(
         new FloorProp({
           type: 'coffee_spill',
-          x: traveler.x + traveler.dir * 8 * traveler.lane.scale,
+          x: traveler.x + traveler.dir * 8 * ts,
           y: traveler.y,
           laneIndex: traveler.laneIndex,
-          scale: traveler.lane.scale,
+          scale: ts,
           dir: traveler.dir,
         })
       );
@@ -987,10 +962,10 @@ class APARaiseTheStandardGame {
         this.floorProps.push(
           new FloorProp({
             type: 'flying_sock',
-            x: traveler.x - traveler.dir * 8 * traveler.lane.scale,
+            x: traveler.x - traveler.dir * 8 * ts,
             y: traveler.y,
             laneIndex: traveler.laneIndex,
-            scale: traveler.lane.scale,
+            scale: ts,
             dir: -traveler.dir,
           })
         );
@@ -999,7 +974,7 @@ class APARaiseTheStandardGame {
       for (let i = 0; i < 10; i++) {
         this.particles.push(
           new Particle(
-            traveler.x + traveler.dir * 12 * traveler.lane.scale,
+            traveler.x + traveler.dir * 12 * ts,
             hy,
             (Math.random() - 0.5) * 85,
             -45 - Math.random() * 45,
@@ -1068,27 +1043,24 @@ class APARaiseTheStandardGame {
 
     this._updateTerminalAmbience(dt);
 
-    // Smooth keyboard/mouse/thumb-pad hand & vertical aim movement during READY & PLAYING
     if (this.state === 'READY' || this.state === 'PLAYING') {
-      const moveSpeed = 240;
-      const aimSpeedY = 195;
+      const moveSpeed = 250;
+      const aimSpeedY = 230;
       if (this.keys.left) this.targetHandX = this._clampHandX(this.targetHandX - moveSpeed * dt);
       if (this.keys.right) this.targetHandX = this._clampHandX(this.targetHandX + moveSpeed * dt);
       if (this.keys.up) this.targetAimY = this._clampAimY(this.targetAimY - aimSpeedY * dt);
       if (this.keys.down) this.targetAimY = this._clampAimY(this.targetAimY + aimSpeedY * dt);
-      const lerpFactor = Math.min(1, dt * (this.isThumbAiming ? 30 : 24));
+      const lerpFactor = Math.min(1, dt * 26);
       this.handX += (this.targetHandX - this.handX) * lerpFactor;
       this.aimY += (this.targetAimY - this.aimY) * lerpFactor;
     }
 
-    if (this.handAnimTimer > 0) this.handAnimTimer = Math.max(0, this.handAnimTimer - dt);
     if (this.throwCooldown > 0) this.throwCooldown = Math.max(0, this.throwCooldown - dt);
     if (this.screenShake > 0) this.screenShake = Math.max(0, this.screenShake - dt);
     if (this.redFlash > 0) this.redFlash = Math.max(0, this.redFlash - dt);
     if (this.goldFlash > 0) this.goldFlash = Math.max(0, this.goldFlash - dt);
     if (this.rtsBannerTimer > 0) this.rtsBannerTimer = Math.max(0, this.rtsBannerTimer - dt);
     if (this.finalCallBannerTimer > 0) this.finalCallBannerTimer = Math.max(0, this.finalCallBannerTimer - dt);
-    if (this.scorePopTimer > 0) this.scorePopTimer = Math.max(0, this.scorePopTimer - dt);
 
     if (this.state === 'READY') {
       const stepDur = 0.75;
@@ -1102,9 +1074,9 @@ class APARaiseTheStandardGame {
         this.state = 'PLAYING';
         this.stateTimer = 0;
         this.audio.startBGM();
-        this._spawnCharacter();
-        this._spawnCharacter();
-        this.spawnTimer = 0.25;
+        // Immediately populate multiple rows when round starts!
+        for (let i = 0; i < 4; i++) this._spawnCharacter();
+        this.spawnTimer = 0.22;
       }
       return;
     }
@@ -1126,12 +1098,12 @@ class APARaiseTheStandardGame {
         this.audio.playCountdownBeep(secCeil === 1);
       }
 
-      // Dynamic Spawning tuned for crisp vertical play (max 11 simultaneous on 270px width)
-      const rushMul = this.finalCallTriggered ? 1.24 : 1.0;
+      // Dynamic Spawning across 5 lively rows (up to 18 active characters!)
+      const rushMul = this.finalCallTriggered ? 1.22 : 1.0;
       this.spawnTimer -= dt;
-      if (this.spawnTimer <= 0 && this.characters.length < 11) {
+      if (this.spawnTimer <= 0 && this.characters.length < 18) {
         this._spawnCharacter();
-        this.spawnTimer = (this.finalCallTriggered ? 0.36 : 0.48) + Math.random() * 0.22;
+        this.spawnTimer = (this.finalCallTriggered ? 0.22 : 0.30) + Math.random() * 0.16;
       }
 
       for (const ch of this.characters) {
@@ -1149,6 +1121,7 @@ class APARaiseTheStandardGame {
       }
       this._compactAlive(this.projectiles);
 
+      for (const wp of this.windowPanes) wp.update(dt);
       for (const pl of this.plants) pl.update(dt);
       if (this.coffeeSign) this.coffeeSign.update(dt);
       for (const tc of this.trashCans) tc.update(dt);
@@ -1171,6 +1144,7 @@ class APARaiseTheStandardGame {
     }
 
     if (this.state === 'TIMEUP') {
+      for (const wp of this.windowPanes) wp.update(dt);
       for (const pl of this.plants) pl.update(dt);
       if (this.coffeeSign) this.coffeeSign.update(dt);
       for (const tc of this.trashCans) tc.update(dt);
@@ -1232,7 +1206,7 @@ class APARaiseTheStandardGame {
   }
 
   // ==========================================================================
-  // RENDERING PIPELINE (Crisp Pixel-Aligned Vertical 270x480)
+  // RENDERING PIPELINE (Crisp Pixel-Aligned Vertical 270x540 — Full Playfield!)
   // ==========================================================================
 
   _render() {
@@ -1262,16 +1236,20 @@ class APARaiseTheStandardGame {
     // 1. Pre-baked Vertical Airport Terminal Background
     ctx.drawImage(this.sprites.terminalBg, 0, 0);
 
-    // 2. Dynamic Window & Terminal Details
+    // 2. Dynamic Window & Terminal Details (Clouds, Takeoff Jet, Beacons, Tug, Live FIDs)
     this._renderDynamicTerminalDetails(ctx);
 
-    // 2b. Destructible Back-Wall Props
+    // 2b. Individual Breakable Terminal Window Panes (glass glint / shattered cracks & shards!)
+    for (const wp of this.windowPanes) wp.draw(ctx);
+
+    // 2c. Destructible Back-Wall Props (Potted Palms, JET COFFEE Sign, Trash Can)
     for (const pl of this.plants) pl.draw(ctx);
     if (this.coffeeSign) this.coffeeSign.draw(ctx);
     for (const tc of this.trashCans) tc.draw(ctx);
 
-    // 3. Depth-Sorted 3-Lane World (Back -> Mid -> Front)
-    for (let li = 0; li < 3; li++) {
+    // 3. Depth-Sorted 5-Lane World (Back -> Front: Spills, Enlarged Characters, Projectiles!)
+    const numLanes = LANES.length;
+    for (let li = 0; li < numLanes; li++) {
       for (const fp of this.floorProps) {
         if (fp.laneIndex === li) fp.draw(ctx);
       }
@@ -1279,7 +1257,7 @@ class APARaiseTheStandardGame {
         if (ch.laneIndex === li) ch.draw(ctx, this.sprites, this.nowSec);
       }
 
-      const zLow = li === 2 ? 0.0 : LANES[li + 1].zCenter;
+      const zLow = li === numLanes - 1 ? 0.0 : LANES[li + 1].zCenter;
       const zHigh = li === 0 ? 1.2 : LANES[li].zCenter;
       for (const p of this.projectiles) {
         if (p.z >= zLow && p.z < zHigh) {
@@ -1292,10 +1270,9 @@ class APARaiseTheStandardGame {
     for (const pt of this.particles) pt.draw(ctx);
     for (const pop of this.popups) pop.draw(ctx);
 
-    // 5. Perspective Aiming Reticle & First-Person Throwing Hand
+    // 5. Crisp Aiming Reticle (No player arm blocking the bottom rows!)
     if (this.state === 'READY' || this.state === 'PLAYING') {
       this._renderAimReticle(ctx);
-      this._renderFirstPersonHand(ctx);
     }
 
     // 6. Arcade Screen Edge Flashes
@@ -1311,13 +1288,13 @@ class APARaiseTheStandardGame {
       ctx.fillRect(0, 0, GAME_W, GAME_H);
     }
 
-    // 7. Simplified 2-Row Top Arcade HUD Bar
+    // 7. Minimal Top Arcade HUD (Large TIME + 7-Wing STREAK only — no Score / Best clutter!)
     this._renderHUD(ctx);
 
     // 8. Mid-Screen Banners
     this._renderBanners(ctx);
 
-    // 9. Single-Column Vertical Mission Results Screen
+    // 9. Vertical Mission Results Screen
     if (this.state === 'RESULTS') {
       this._renderResultsScreen(ctx);
     }
@@ -1329,8 +1306,8 @@ class APARaiseTheStandardGame {
     // Drifting clouds & distant takeoff jet clipped strictly to Left & Right window bays
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, 76, 107, 68);
-    ctx.rect(163, 76, GAME_W - 163, 68);
+    ctx.rect(0, 74, 106, 70);
+    ctx.rect(164, 74, GAME_W - 164, 70);
     ctx.clip();
 
     for (const c of this.clouds) {
@@ -1365,7 +1342,7 @@ class APARaiseTheStandardGame {
     // Moving Yellow Tarmac Baggage Tug outside right window bay
     ctx.save();
     ctx.beginPath();
-    ctx.rect(163, 154, GAME_W - 163, 26);
+    ctx.rect(164, 154, GAME_W - 164, 26);
     ctx.clip();
     const tx = Math.round(this.tugX);
     ctx.fillStyle = '#e8b624';
@@ -1404,8 +1381,7 @@ class APARaiseTheStandardGame {
     const ry = Math.round(this.aimY);
 
     const elev = Math.max(0, Math.min(1, (AIM_BOUNDS.lowY - this.aimY) / (AIM_BOUNDS.lowY - AIM_BOUNDS.highY)));
-    const targetLaneIdx = elev >= 0.68 ? 0 : elev >= 0.30 ? 1 : 2;
-    const rad = targetLaneIdx === 0 ? 7 : targetLaneIdx === 1 ? 9 : 11;
+    const rad = elev >= 0.72 ? 7 : elev >= 0.35 ? 9 : 11;
 
     const lockedPilot = this.characters.some((c) => {
       if (!c.isPilot || c.hasLanyard) return false;
@@ -1413,25 +1389,9 @@ class APARaiseTheStandardGame {
       return Math.abs(c.x - rx) <= c.getHitWidth() + 5 && ry >= yb.top && ry <= yb.bottom;
     });
 
-    // Dotted arc preview from hand up to crosshair (brighter while sliding thumb!)
-    const startY = 436 - Math.round((elev - 0.5) * 14);
-    const loft = 10 + elev * 28;
-    const arcAlpha = this.isThumbAiming ? 0.65 : 0.35;
-    ctx.fillStyle = lockedPilot ? `rgba(255, 218, 71, ${arcAlpha + 0.15})` : `rgba(130, 212, 255, ${arcAlpha})`;
-    for (let s = 1; s <= 5; s++) {
-      const u = s / 6;
-      const persp = 1 - Math.pow(1 - u, 2.0);
-      const dy = Math.round(startY + (ry - startY) * persp - Math.sin(u * Math.PI) * loft);
-      ctx.fillRect(rx - 1, dy, 2, 2);
-    }
-
     // Crisp arcade corner-bracket crosshair
-    ctx.strokeStyle = lockedPilot
-      ? 'rgba(255, 218, 71, 0.98)'
-      : this.isThumbAiming
-      ? 'rgba(165, 232, 255, 0.96)'
-      : 'rgba(130, 212, 255, 0.85)';
-    ctx.lineWidth = this.isThumbAiming || lockedPilot ? 1.5 : 1;
+    ctx.strokeStyle = lockedPilot ? 'rgba(255, 218, 71, 0.98)' : 'rgba(130, 212, 255, 0.85)';
+    ctx.lineWidth = lockedPilot ? 1.5 : 1;
     const arm = Math.max(3, Math.round(rad * 0.45));
     ctx.beginPath();
     ctx.moveTo(rx - rad, ry - arm); ctx.lineTo(rx - rad, ry - rad); ctx.lineTo(rx - arm, ry - rad);
@@ -1440,79 +1400,45 @@ class APARaiseTheStandardGame {
     ctx.moveTo(rx + arm, ry + rad); ctx.lineTo(rx + rad, ry + rad); ctx.lineTo(rx + rad, ry + arm);
     ctx.stroke();
 
-    // Center sight pip
     ctx.fillStyle = lockedPilot ? '#ff4438' : '#ffffff';
     ctx.fillRect(rx - 1, ry - 1, 2, 2);
   }
 
-  _renderFirstPersonHand(ctx) {
-    let frameIdx = 0;
-    if (this.handAnimTimer > 0.16) frameIdx = 1;
-    else if (this.handAnimTimer > 0.08) frameIdx = 2;
-    else if (this.handAnimTimer > 0) frameIdx = 3;
-
-    const img = this.sprites.handFrames[frameIdx];
-    const swayY = Math.round(Math.sin(this.nowSec * 5.2) * 1.5);
-    const elev = Math.max(0, Math.min(1, (AIM_BOUNDS.lowY - this.aimY) / (AIM_BOUNDS.lowY - AIM_BOUNDS.highY)));
-    const elevOffsetY = Math.round((0.5 - elev) * 14);
-    const drawX = Math.round(this.handX - 58);
-    const drawY = GAME_H - img.height + 6 + swayY + elevOffsetY;
-    ctx.drawImage(img, drawX, drawY);
-  }
-
   _renderHUD(ctx) {
-    // Simplified, High-Contrast 2-Row Vertical HUD Bar (y: 0..44)
+    // Minimal High-Contrast Gameplay HUD (y: 0..45) — LARGE TIME + 7-Wing Streak ONLY!
     ctx.fillStyle = '#070f24';
-    ctx.fillRect(0, 0, GAME_W, 44);
-    ctx.fillStyle = '#14264d';
-    ctx.fillRect(0, 25, GAME_W, 1);
+    ctx.fillRect(0, 0, GAME_W, 45);
     ctx.fillStyle = '#1c55b8';
-    ctx.fillRect(0, 43, GAME_W, 1);
-    ctx.fillStyle = '#e32e24';
     ctx.fillRect(0, 44, GAME_W, 1);
+    ctx.fillStyle = '#e32e24';
+    ctx.fillRect(0, 45, GAME_W, 1);
 
-    // ROW 1: SCORE (Left) | TIME (Center Pill) | BEST (Right)
-    drawPixelText(ctx, 'SCORE', 8, 3, { scale: 1, color: '#8ab8ff' });
-    drawPixelText(ctx, String(this.score).padStart(6, '0'), 8, 13, {
-      scale: 1,
-      color: this.scorePopTimer > 0 ? '#ffd447' : '#ffffff',
-      shadow: '#000',
-    });
-
+    // 1. LARGE PROMINENT COUNTDOWN TIMER (Centered, Scale-3 Digits!)
     const isUrgent = this.timeLeft <= 5.0 && this.state === 'PLAYING';
     const pulseRed = isUrgent && Math.floor(this.nowSec * 10) % 2 === 0;
 
-    ctx.fillStyle = pulseRed ? '#751010' : '#0f1f45';
-    ctx.fillRect(99, 2, 72, 21);
+    ctx.fillStyle = pulseRed ? '#7a1010' : '#0f1f45';
+    ctx.fillRect(82, 2, 106, 27);
     ctx.strokeStyle = pulseRed ? '#ff5952' : '#4379db';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(99.5, 2.5, 71, 20);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(82.5, 2.5, 105, 26);
 
-    drawPixelText(ctx, 'TIME', 135, 4, { scale: 1, color: pulseRed ? '#ffd447' : '#8ab8ff', align: 'center' });
-    drawPixelText(ctx, this.timeLeft.toFixed(1).padStart(4, '0'), 135, 13, {
-      scale: 1,
+    drawPixelText(ctx, this.timeLeft.toFixed(1).padStart(4, '0'), GAME_W / 2, 5, {
+      scale: 3,
       color: isUrgent ? (pulseRed ? '#ffffff' : '#ff4d45') : '#ffe866',
+      outline: '#060c1c',
       align: 'center',
-      shadow: '#000',
     });
 
-    drawPixelText(ctx, 'BEST', GAME_W - 8, 3, { scale: 1, color: '#ff8a80', align: 'right' });
-    const dispHi = Math.max(this.hiScore, this.score);
-    drawPixelText(ctx, String(dispHi).padStart(6, '0'), GAME_W - 8, 13, {
-      scale: 1,
-      color: '#ffd447',
-      align: 'right',
-    });
-
-    // ROW 2: STREAK + 7 Silver Pilot Wings Icons
-    drawPixelText(ctx, 'STREAK', 10, 31, { scale: 1, color: '#ffd447' });
+    // 2. Centered 7 Silver Pilot Wings Streak Meter right below the big timer
+    const wingsStartX = 61;
     for (let i = 0; i < STREAK_TARGET; i++) {
       const lit = i < this.streakPips;
       const icon = lit ? this.sprites.streakIcons.on : this.sprites.streakIcons.off;
-      ctx.drawImage(icon, 58 + i * 22, 29, 18, 10);
+      ctx.drawImage(icon, wingsStartX + i * 22, 32, 18, 10);
     }
     if (this.streak >= STREAK_TARGET) {
-      drawPixelText(ctx, `X${this.streak}`, GAME_W - 10, 31, { scale: 1, color: '#6eff8e', align: 'right' });
+      drawPixelText(ctx, `X${this.streak}`, GAME_W - 10, 34, { scale: 1, color: '#6eff8e', align: 'right' });
     }
   }
 
@@ -1527,7 +1453,7 @@ class APARaiseTheStandardGame {
       const bw = 224;
       const bh = 76;
       const bx = Math.round(GAME_W / 2 - bw / 2);
-      const by = 148;
+      const by = 188;
 
       ctx.fillStyle = 'rgba(7, 15, 36, 0.90)';
       ctx.fillRect(bx, by, bw, bh);
@@ -1607,11 +1533,11 @@ class APARaiseTheStandardGame {
     // 4. TIME UP! Banner
     if (this.state === 'TIMEUP') {
       ctx.fillStyle = 'rgba(8, 14, 32, 0.92)';
-      ctx.fillRect(35, 174, 200, 48);
+      ctx.fillRect(35, 206, 200, 48);
       ctx.fillStyle = '#e32e24';
-      ctx.fillRect(35, 174, 200, 3);
-      ctx.fillRect(35, 219, 200, 3);
-      drawPixelText(ctx, 'TIME UP!', GAME_W / 2, 188, {
+      ctx.fillRect(35, 206, 200, 3);
+      ctx.fillRect(35, 251, 200, 3);
+      drawPixelText(ctx, 'TIME UP!', GAME_W / 2, 220, {
         scale: 3,
         color: '#ffe552',
         outline: '#080e20',
@@ -1621,7 +1547,7 @@ class APARaiseTheStandardGame {
   }
 
   // ==========================================================================
-  // VERTICAL SINGLE-COLUMN MISSION RESULTS SCREEN
+  // VERTICAL SINGLE-COLUMN MISSION RESULTS SCREEN (270x540)
   // ==========================================================================
 
   _getAviationRank() {
@@ -1640,23 +1566,23 @@ class APARaiseTheStandardGame {
 
     // Outer vertical arcade panel frame
     ctx.fillStyle = '#0c1836';
-    ctx.fillRect(10, 10, GAME_W - 20, GAME_H - 20);
+    ctx.fillRect(10, 12, GAME_W - 20, GAME_H - 24);
     ctx.strokeStyle = '#336bd6';
     ctx.lineWidth = 2;
-    ctx.strokeRect(11, 11, GAME_W - 22, GAME_H - 22);
+    ctx.strokeRect(11, 13, GAME_W - 22, GAME_H - 26);
     ctx.fillStyle = '#e32e24';
-    ctx.fillRect(12, 12, GAME_W - 24, 3);
+    ctx.fillRect(12, 14, GAME_W - 24, 3);
 
     const cx = GAME_W / 2;
     const rank = this._getAviationRank();
 
-    // 1. RANK BADGE HEADER (y: 22..96)
-    drawPixelText(ctx, 'RANK', cx, 22, { scale: 1, color: '#8ab8ff', align: 'center' });
+    // 1. RANK BADGE HEADER (y: 26..102)
+    drawPixelText(ctx, 'RANK', cx, 26, { scale: 1, color: '#8ab8ff', align: 'center' });
 
     const iconBoxW = 68;
     const iconBoxH = 34;
     const iconBoxX = Math.round(cx - iconBoxW / 2);
-    const iconBoxY = 34;
+    const iconBoxY = 38;
     ctx.fillStyle = '#11224a';
     ctx.fillRect(iconBoxX, iconBoxY, iconBoxW, iconBoxH);
     ctx.strokeStyle = '#2d57a8';
@@ -1673,31 +1599,31 @@ class APARaiseTheStandardGame {
     }
 
     const titleScale = rank.title.length <= 15 ? 2 : 1;
-    drawPixelText(ctx, rank.title, cx, titleScale === 2 ? 75 : 79, {
+    drawPixelText(ctx, rank.title, cx, titleScale === 2 ? 80 : 84, {
       scale: titleScale,
       color: rank.color,
       outline: '#060c1c',
       align: 'center',
     });
 
-    // 2. FINAL SCORE HERO BOX (y: 98..168)
+    // 2. FINAL SCORE HERO BOX (y: 106..180)
     const boxX = 20;
-    const boxY = 98;
+    const boxY = 106;
     const boxW = GAME_W - 40;
-    const boxH = 70;
+    const boxH = 74;
     ctx.fillStyle = '#112759';
     ctx.fillRect(boxX, boxY, boxW, boxH);
     ctx.fillStyle = '#ffd447';
     ctx.fillRect(boxX, boxY, boxW, 2);
     ctx.fillRect(boxX, boxY + boxH - 2, boxW, 2);
 
-    drawPixelText(ctx, 'FINAL SCORE', cx, boxY + 8, {
+    drawPixelText(ctx, 'FINAL SCORE', cx, boxY + 9, {
       scale: 1,
       color: '#8cc4ff',
       align: 'center',
     });
 
-    drawPixelText(ctx, String(this.score).padStart(6, '0'), cx, boxY + 22, {
+    drawPixelText(ctx, String(this.score).padStart(6, '0'), cx, boxY + 24, {
       scale: 3,
       color: '#ffffff',
       outline: '#070e21',
@@ -1707,7 +1633,7 @@ class APARaiseTheStandardGame {
 
     if (this.newHiScore) {
       if (Math.floor(this.nowSec * 3.5) % 2 === 0) {
-        drawPixelText(ctx, 'NEW BEST SCORE!', cx, boxY + 52, {
+        drawPixelText(ctx, 'NEW BEST SCORE!', cx, boxY + 55, {
           scale: 1,
           color: '#ff4940',
           outline: '#1f0404',
@@ -1715,14 +1641,14 @@ class APARaiseTheStandardGame {
         });
       }
     } else {
-      drawPixelText(ctx, `BEST: ${String(this.hiScore).padStart(6, '0')}`, cx, boxY + 52, {
+      drawPixelText(ctx, `BEST: ${String(this.hiScore).padStart(6, '0')}`, cx, boxY + 55, {
         scale: 1,
         color: '#ffd447',
         align: 'center',
       });
     }
 
-    // 3. SIMPLIFIED COMPACT TALLY (y: 178..252)
+    // 3. SIMPLIFIED COMPACT TALLY (y: 192..272)
     const lx = 26;
     const rx = GAME_W - 26;
     const acc = this.throwsTotal > 0 ? Math.round((this.pilotsHit / this.throwsTotal) * 100) : 0;
@@ -1736,37 +1662,37 @@ class APARaiseTheStandardGame {
 
     for (let i = 0; i < rows.length; i++) {
       if (this.tallyRevealStep <= i) continue;
-      const ry = 180 + i * 18;
+      const ry = 194 + i * 20;
       ctx.fillStyle = i % 2 === 0 ? 'rgba(20, 44, 96, 0.48)' : 'rgba(12, 26, 58, 0.48)';
-      ctx.fillRect(20, ry - 4, GAME_W - 40, 15);
+      ctx.fillRect(20, ry - 4, GAME_W - 40, 16);
       drawPixelText(ctx, rows[i].label, lx, ry, { scale: 1, color: '#cfe0fa' });
       drawPixelText(ctx, rows[i].val, rx, ry, { scale: 1, color: rows[i].col, align: 'right' });
     }
 
-    // 4. TOP 5 SCORES LEADERBOARD (y: 260..366)
+    // 4. TOP 5 SCORES LEADERBOARD (y: 284..404)
     ctx.fillStyle = '#09132b';
-    ctx.fillRect(20, 258, GAME_W - 40, 108);
+    ctx.fillRect(20, 284, GAME_W - 40, 120);
     ctx.strokeStyle = '#2d57a8';
     ctx.lineWidth = 1;
-    ctx.strokeRect(20.5, 258.5, GAME_W - 41, 107);
+    ctx.strokeRect(20.5, 284.5, GAME_W - 41, 119);
 
-    drawPixelText(ctx, 'TOP 5 SCORES', cx, 265, {
+    drawPixelText(ctx, 'TOP 5 SCORES', cx, 293, {
       scale: 1,
       color: '#ffd447',
       align: 'center',
     });
 
     for (let i = 0; i < 5; i++) {
-      const ry = 281 + i * 16;
+      const ry = 312 + i * 18;
       const val = this.topScores[i];
       const isCurrent = i === this.lastRankIndex;
 
       if (isCurrent) {
         ctx.fillStyle = 'rgba(28, 85, 184, 0.48)';
-        ctx.fillRect(26, ry - 3, GAME_W - 52, 13);
+        ctx.fillRect(26, ry - 4, GAME_W - 52, 14);
       } else if (i % 2 === 0) {
         ctx.fillStyle = 'rgba(18, 36, 78, 0.36)';
-        ctx.fillRect(26, ry - 3, GAME_W - 52, 13);
+        ctx.fillRect(26, ry - 4, GAME_W - 52, 14);
       }
 
       const rankColor = isCurrent ? '#6eff8e' : i === 0 ? '#ffd447' : '#8ab8ff';
@@ -1787,7 +1713,7 @@ class APARaiseTheStandardGame {
       );
     }
 
-    // Bottom zone (y: 374..468) intentionally open for thumb-reachable HTML PLAY AGAIN / MENU overlay!
+    // Bottom zone (y: 416..522) open for thumb-reachable HTML ▶ AGAIN / MENU buttons!
   }
 }
 

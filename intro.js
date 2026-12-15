@@ -91,20 +91,18 @@ class IntroScreen {
     }
     ctx.restore();
 
-    // --- 3. Hero Retro-Anime Pilot Cropped Cleanly for Vertical Portrait Poster ---
+    // --- 3. Hero Retro-Anime Pilot Cropped Cleanly for Vertical 270x540 Portrait Poster ---
     if (this.menuBgReady) {
-      // Source crop isolates the pilot raising the APA lanyard (0..226 x 0..270)
       const srcW = 226;
       const srcH = 270;
-      const dstW = 244;
-      const dstH = 292;
-      const dstX = Math.round((GAME_W - dstW) / 2); // 13
-      const dstY = 128;
+      const dstW = 250;
+      const dstH = 300;
+      const dstX = Math.round((GAME_W - dstW) / 2); // 10
+      const dstY = 148;
 
       ctx.save();
       ctx.drawImage(this.menuBg, 0, 0, srcW, srcH, dstX, dstY, dstW, dstH);
 
-      // Subtle side feather so the crop blends invisibly into the vertical navy backdrop
       if (!this._leftEdgeFade) {
         const lf = ctx.createLinearGradient(dstX, 0, dstX + 18, 0);
         lf.addColorStop(0, '#071128');
@@ -121,9 +119,9 @@ class IntroScreen {
         tf.addColorStop(1, 'rgba(7, 17, 40, 0)');
         this._topEdgeFade = tf;
 
-        const bf = ctx.createLinearGradient(0, 324, 0, 424);
+        const bf = ctx.createLinearGradient(0, 366, 0, 460);
         bf.addColorStop(0, 'rgba(5, 10, 24, 0)');
-        bf.addColorStop(0.55, 'rgba(5, 10, 24, 0.82)');
+        bf.addColorStop(0.55, 'rgba(5, 10, 24, 0.84)');
         bf.addColorStop(1, '#050a18');
         this._botEdgeFade = bf;
       }
@@ -135,7 +133,7 @@ class IntroScreen {
       ctx.fillStyle = this._topEdgeFade;
       ctx.fillRect(dstX, dstY, dstW, 26);
       ctx.fillStyle = this._botEdgeFade;
-      ctx.fillRect(0, 324, GAME_W, GAME_H - 324);
+      ctx.fillRect(0, 366, GAME_W, GAME_H - 366);
       ctx.restore();
     }
 
@@ -150,10 +148,10 @@ class IntroScreen {
       ctx.fillStyle = '#ffe56b';
       ctx.fillRect(sx - 1, sy - 1, 3, 3);
     };
-    drawStarGlint(184, 334, 0.0, 0.9); // Chest silver wing pin
-    drawStarGlint(74, 217, 2.1, 0.9);  // Raised Captain cuff stripes
-    drawStarGlint(44, 368, 4.0, 0.85); // Lanyard swivel clip
-    drawStarGlint(151, 221, 1.2, 0.9); // Captain hat silver emblem
+    drawStarGlint(185, 361, 0.0, 0.9); // Chest silver wing pin
+    drawStarGlint(72, 239, 2.1, 0.9);  // Raised Captain cuff stripes
+    drawStarGlint(41, 397, 4.0, 0.85); // Lanyard swivel clip
+    drawStarGlint(152, 244, 1.2, 0.9); // Captain hat silver emblem
 
     // --- 5. Clean Top Title Lockup (Simplified & Bold for Vertical Screen) ---
     const cx = GAME_W / 2;
@@ -449,7 +447,7 @@ class ExplainerVideo {
     const pulse = Math.min(1, st / 0.24);
     const barW = Math.round(216 * pulse);
     const barX = Math.round((GAME_W - barW) / 2);
-    const cy = 212;
+    const cy = 240;
     px(ctx, barX, cy - 22, barW, 2, '#e32e24');
     px(ctx, barX, cy + 24, barW, 2, '#3b74d9');
 
@@ -482,7 +480,7 @@ class ExplainerVideo {
     });
     ctx.restore();
 
-    drawPixelText(ctx, 'TAP OR SLIDE WITH 1 THUMB', GAME_W / 2, cy + 36, {
+    drawPixelText(ctx, 'TAP PILOTS WITH 1 THUMB', GAME_W / 2, cy + 36, {
       scale: 1,
       color: '#82d4ff',
       outline: '#040914',
@@ -513,22 +511,12 @@ class ExplainerVideo {
     }
   }
 
-  _drawDemoReticle(ctx, rx, ry, locked, handBaseX, handBaseY) {
+  _drawDemoReticle(ctx, rx, ry, locked) {
     const elev = Math.max(0, Math.min(1, (AIM_BOUNDS.lowY - ry) / (AIM_BOUNDS.lowY - AIM_BOUNDS.highY)));
-    const rad = elev >= 0.68 ? 6 : elev >= 0.30 ? 8 : 10;
-    const loft = 10 + elev * 28;
-
-    ctx.fillStyle = locked ? 'rgba(255, 218, 71, 0.48)' : 'rgba(130, 212, 255, 0.30)';
-    for (let s = 1; s <= 4; s++) {
-      const u = s / 5;
-      const persp = 1 - Math.pow(1 - u, 2.0);
-      const dx = Math.round(handBaseX + (rx - handBaseX) * u);
-      const dy = Math.round(handBaseY + (ry - handBaseY) * persp - Math.sin(u * Math.PI) * loft);
-      ctx.fillRect(dx - 1, dy, 2, 2);
-    }
+    const rad = elev >= 0.72 ? 7 : elev >= 0.35 ? 9 : 11;
 
     ctx.strokeStyle = locked ? 'rgba(255, 218, 71, 0.95)' : 'rgba(130, 212, 255, 0.85)';
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1.5;
     const arm = Math.max(3, Math.round(rad * 0.45));
     ctx.beginPath();
     ctx.moveTo(rx - rad, ry - arm); ctx.lineTo(rx - rad, ry - rad); ctx.lineTo(rx - arm, ry - rad);
@@ -574,53 +562,51 @@ class ExplainerVideo {
   _drawScene1Pilots(ctx, st) {
     this._drawUpperHeading(ctx, 'TAG PILOTS!', 'AIM FAR FOR BIGGER POINTS', '#ffd447');
 
-    const startX = 46;
-    const stopX = 114;
-    const handX = 188;
-    const handReleaseY = 438;
+    const startX = 42;
+    const stopX = 112;
 
     const pilots = [
       {
         label: '+125 FAR!',
         color: '#ffe552',
-        y: 256,
-        scale: 0.62,
+        y: 268,
+        scale: 0.72,
         pilotIdx: 2,
         walkRate: 8,
         throwStart: 2.02,
         hitTime: 2.32,
         shrink: 0.62,
         loft: 34,
-        popX: stopX + 28,
-        popY: 230,
+        popX: stopX + 30,
+        popY: 240,
       },
       {
         label: '+100',
         color: '#6eff8e',
-        y: 318,
-        scale: 0.84,
+        y: 356,
+        scale: 0.96,
         pilotIdx: 1,
         walkRate: 10,
         throwStart: 1.22,
         hitTime: 1.48,
         shrink: 0.44,
         loft: 22,
-        popX: stopX + 32,
-        popY: 284,
+        popX: stopX + 34,
+        popY: 318,
       },
       {
         label: '+50',
         color: '#80f4ff',
-        y: 386,
-        scale: 1.04,
+        y: 454,
+        scale: 1.20,
         pilotIdx: 0,
         walkRate: 12,
         throwStart: 0.44,
         hitTime: 0.68,
         shrink: 0.24,
         loft: 12,
-        popX: stopX + 36,
-        popY: 344,
+        popX: stopX + 40,
+        popY: 404,
       },
     ];
 
@@ -680,32 +666,19 @@ class ExplainerVideo {
     if (st >= activeTarget.throwStart && st < activeTarget.hitTime) {
       const prog = (st - activeTarget.throwStart) / (activeTarget.hitTime - activeTarget.throwStart);
       const persp = 1 - Math.pow(1 - prog, 2.0);
-      const lx = Math.round(handX + (stopX - handX) * prog);
-      const ly = Math.round(
-        handReleaseY + (targetChestY - handReleaseY) * persp - Math.sin(prog * Math.PI) * activeTarget.loft
-      );
-      const lScale = Math.max(0.32, 1.14 * (1 - prog * activeTarget.shrink));
+      const ly = Math.round(544 + (targetChestY - 544) * persp - Math.sin(prog * Math.PI) * activeTarget.loft);
+      const lScale = Math.max(0.32, 1.24 * (1 - prog * activeTarget.shrink));
       const spin = this.sprites.lanyardSpin[Math.floor(st * 40) % 8];
       const lw = Math.round(spin.width * lScale);
       const lh = Math.round(spin.height * lScale);
-      ctx.drawImage(spin, lx - Math.round(lw / 2), ly - Math.round(lh / 2), lw, lh);
+      ctx.drawImage(spin, stopX - Math.round(lw / 2), ly - Math.round(lh / 2), lw, lh);
     }
 
     const reticleX = st >= activeTarget.throwStart ? stopX : Math.round(getPilotX(activeTarget) + 10);
-    this._drawDemoReticle(ctx, reticleX, targetChestY, !activeIsHit, handX, handReleaseY);
-
-    let hf = 0;
-    for (const p of pilots) {
-      if (st >= p.throwStart - 0.04 && st < p.throwStart + 0.04) hf = 1;
-      else if (st >= p.throwStart + 0.04 && st < p.throwStart + 0.14) hf = 2;
-      else if (st >= p.throwStart + 0.14 && st < p.throwStart + 0.24) hf = 3;
-    }
-    const hImg = this.sprites.handFrames[hf];
-    const elevOffset = activeTarget === pilots[0] ? -5 : activeTarget === pilots[1] ? 0 : 5;
-    ctx.drawImage(hImg, Math.round(handX - 58), GAME_H - hImg.height + 6 + elevOffset);
+    this._drawDemoReticle(ctx, reticleX, targetChestY, !activeIsHit);
   }
 
-  // SLIDE 2: 6 Travelers in 2 Clean Vertical Perspective Rows — Coffee Hit Demo!
+  // SLIDE 2: 6 Enlarged Travelers in 2 Clean Vertical Rows — Coffee Hit Demo!
   _drawScene2Travelers(ctx, st) {
     this._drawUpperHeading(ctx, 'AVOID TRAVELERS!', '-50 POINTS & BREAKS STREAK', '#ff6e66', '#ffb8b3');
 
@@ -715,17 +688,17 @@ class ExplainerVideo {
     const phase = Math.floor(st * 9) % 4;
 
     const lineup = [
-      // Back row (Far-Mid)
-      { key: 'stroller',   x: 54,  y: 282, s: 0.72 },
-      { key: 'tourist',    x: 135, y: 282, s: 0.72 },
-      { key: 'wheelchair', x: 214, y: 282, s: 0.72 },
-      // Front row (Close-Mid)
-      { key: 'suitcase',   x: 52,  y: 376, s: 0.94 },
-      { key: 'coffee',     x: 135, y: 376, s: 0.94 },
-      { key: 'phone',      x: 218, y: 376, s: 0.94 },
+      // Back row
+      { key: 'stroller',   x: 54,  y: 306, s: 0.86 },
+      { key: 'tourist',    x: 135, y: 306, s: 0.86 },
+      { key: 'wheelchair', x: 214, y: 306, s: 0.86 },
+      // Front row
+      { key: 'suitcase',   x: 52,  y: 424, s: 1.12 },
+      { key: 'coffee',     x: 135, y: 424, s: 1.12 },
+      { key: 'phone',      x: 218, y: 424, s: 1.12 },
     ];
 
-    let coffeeDh = 54;
+    let coffeeDh = 64;
     for (let idx = 0; idx < lineup.length; idx++) {
       const item = lineup[idx];
       const sheet = this.sprites.travelers[item.key];
@@ -750,15 +723,15 @@ class ExplainerVideo {
     }
 
     const coffeeX = 135;
-    const coffeeY = 376;
-    const coffeeChestY = Math.round(coffeeY - 34 * 0.94);
+    const coffeeY = 424;
+    const coffeeChestY = Math.round(coffeeY - 34 * 1.12);
 
     if (isHit) {
       const popAge = st - hitTime;
-      px(ctx, coffeeX + 6, coffeeY - 2, 24, 4, '#542c11');
-      px(ctx, coffeeX + 10, coffeeY - 3, 16, 3, '#7a421b');
-      px(ctx, coffeeX + 26, coffeeY - 4, 6, 4, '#ffffff');
-      px(ctx, coffeeX + 28, coffeeY - 4, 2, 4, '#228c4e');
+      px(ctx, coffeeX + 6, coffeeY - 2, 26, 4, '#542c11');
+      px(ctx, coffeeX + 10, coffeeY - 3, 18, 3, '#7a421b');
+      px(ctx, coffeeX + 28, coffeeY - 4, 6, 4, '#ffffff');
+      px(ctx, coffeeX + 30, coffeeY - 4, 2, 4, '#228c4e');
 
       const bText = 'MY COFFEE!';
       const bw = bText.length * 6 + 10;
@@ -780,8 +753,8 @@ class ExplainerVideo {
     if (st >= throwStart && st < hitTime) {
       const prog = (st - throwStart) / (hitTime - throwStart);
       const persp = 1 - Math.pow(1 - prog, 2.0);
-      const ly = Math.round(456 + (coffeeChestY - 456) * persp - Math.sin(prog * Math.PI) * 16);
-      const lScale = Math.max(0.45, 1.15 * (1 - prog * 0.35));
+      const ly = Math.round(544 + (coffeeChestY - 544) * persp - Math.sin(prog * Math.PI) * 16);
+      const lScale = Math.max(0.48, 1.24 * (1 - prog * 0.35));
       const spin = this.sprites.lanyardSpin[Math.floor(st * 38) % 8];
       const lw = Math.round(spin.width * lScale);
       const lh = Math.round(spin.height * lScale);
@@ -802,14 +775,14 @@ class ExplainerVideo {
 
     const formation = [
       // Back row (3 pilots)
-      { x: 64,  y: 282, s: 0.74 },
-      { x: 135, y: 282, s: 0.74 },
-      { x: 206, y: 282, s: 0.74 },
+      { x: 64,  y: 306, s: 0.84 },
+      { x: 135, y: 306, s: 0.84 },
+      { x: 206, y: 306, s: 0.84 },
       // Front row (4 pilots)
-      { x: 42,  y: 374, s: 0.88 },
-      { x: 104, y: 374, s: 0.88 },
-      { x: 166, y: 374, s: 0.88 },
-      { x: 228, y: 374, s: 0.88 },
+      { x: 42,  y: 422, s: 0.98 },
+      { x: 104, y: 422, s: 0.98 },
+      { x: 166, y: 422, s: 0.98 },
+      { x: 228, y: 422, s: 0.98 },
     ];
 
     const phase = Math.floor(st * 11) % 4;
@@ -843,8 +816,8 @@ class ExplainerVideo {
       if (st >= hitT - throwLead && st < hitT) {
         const prog = (st - (hitT - throwLead)) / throwLead;
         const chestY = Math.round(slot.y - 34 * slot.s);
-        const ly = Math.round(456 + (chestY - 456) * prog);
-        const lScale = Math.max(0.45, 1.05 * (1 - prog * 0.42));
+        const ly = Math.round(544 + (chestY - 544) * prog);
+        const lScale = Math.max(0.45, 1.15 * (1 - prog * 0.42));
         const spin = this.sprites.lanyardSpin[Math.floor(st * 44) % 8];
         const lw = Math.round(spin.width * lScale);
         const lh = Math.round(spin.height * lScale);

@@ -7,7 +7,7 @@
 window.APA = window.APA || {};
 
 const GAME_W = 270;
-const GAME_H = 480;
+const GAME_H = 540;
 
 // --- Crisp 5x7 Pixel Bitmap Font ---
 const FONT_5X7 = {
@@ -1209,39 +1209,41 @@ function buildTerminalBackground(includeSignText = true) {
   drawAirliner(52, 148, false);
   drawAirliner(218, 147, true);
 
-  // --- 2. Terminal Window Mullions & Ribbed Architecture ---
-  for (let wx = 0; wx <= GAME_W; wx += 45) {
+  // --- 2. Terminal Window Mullions & Ribbed Architecture (8 Crisp Individual Panes!) ---
+  const mullionXs = [0, 53, 106, 162, 215, 267];
+  for (const wx of mullionXs) {
     px(ctx, wx, 58, 3, 126, '#2b3952');
     px(ctx, wx + 1, 58, 1, 126, '#4c6285');
   }
-  // Horizontal window transom bars
-  px(ctx, 0, 96, GAME_W, 2, '#2b3952');
+  // Horizontal window transom bar dividing Upper Row (58..109) & Lower Row (112..180)
+  px(ctx, 0, 109, GAME_W, 3, '#2b3952');
+  px(ctx, 0, 110, GAME_W, 1, '#587199');
   px(ctx, 0, 180, GAME_W, 6, '#36455e');
   px(ctx, 0, 180, GAME_W, 2, '#6980a3');
 
   // --- 3. Terminal Ceiling, Skylight Beams & Hanging Gate Signs ---
-  px(ctx, 0, 45, GAME_W, 13, '#1a253b');
-  px(ctx, 0, 56, GAME_W, 2, '#3a4e73');
+  px(ctx, 0, 45, GAME_W, 14, '#1a253b');
+  px(ctx, 0, 57, GAME_W, 2, '#3a4e73');
   // Recessed skylight panels
   for (let sx = 10; sx < GAME_W; sx += 64) {
-    px(ctx, sx, 47, 46, 6, '#2c4166');
-    px(ctx, sx + 2, 48, 42, 4, '#6aa6d9');
-    px(ctx, sx + 4, 49, 38, 2, '#b8e0ff');
+    px(ctx, sx, 48, 46, 6, '#2c4166');
+    px(ctx, sx + 2, 49, 42, 4, '#6aa6d9');
+    px(ctx, sx + 4, 50, 38, 2, '#b8e0ff');
   }
 
-  // Two Crisp Illuminated Hanging Gate Signs (spaced cleanly for vertical width)
+  // Two Crisp Illuminated Hanging Gate Signs (positioned cleanly inside outer window panes)
   const drawGateSign = (gx, label, accent) => {
-    px(ctx, gx + 6, 56, 2, 6, '#4e5f7d');
-    px(ctx, gx + 42, 56, 2, 6, '#4e5f7d');
-    px(ctx, gx, 61, 50, 13, '#0c182e');
-    px(ctx, gx + 1, 62, 48, 11, '#123169');
-    px(ctx, gx + 1, 62, 48, 2, accent);
+    px(ctx, gx + 5, 57, 2, 5, '#4e5f7d');
+    px(ctx, gx + 39, 57, 2, 5, '#4e5f7d');
+    px(ctx, gx, 61, 46, 13, '#0c182e');
+    px(ctx, gx + 1, 62, 44, 11, '#123169');
+    px(ctx, gx + 1, 62, 44, 2, accent);
     if (includeSignText) {
-      drawPixelText(ctx, label, gx + 25, 65, { scale: 1, color: '#ffe570', align: 'center', shadow: '#071024' });
+      drawPixelText(ctx, label, gx + 23, 65, { scale: 1, color: '#ffe570', align: 'center', shadow: '#071024' });
     }
   };
-  drawGateSign(16, 'GATE A1', '#3d8bff');
-  drawGateSign(204, 'GATE B7', '#e32e24');
+  drawGateSign(5, 'GATE A1', '#3d8bff');
+  drawGateSign(219, 'GATE B7', '#e32e24');
 
   // --- 4. Back Wall Concourse Strip (y: 186..214) ---
   px(ctx, 0, 186, GAME_W, 28, '#c8d1de');
@@ -1265,11 +1267,11 @@ function buildTerminalBackground(includeSignText = true) {
   px(ctx, 10, 197, 70, 3, '#ba7c47');
   px(ctx, 33, 193, 5, 4, '#ffffff'); // cup on counter
 
-  // Central Concourse Pillar with Live FIDs Departure Board Housing (x: 107..163)
+  // Central Concourse Pillar with Live FIDs Departure Board Housing (x: 108..162)
   const pxX = 107;
-  px(ctx, pxX, 58, 56, 156, '#34425c');
-  px(ctx, pxX + 2, 58, 52, 156, '#5a6c8c');
-  px(ctx, pxX + 4, 58, 6, 156, '#7c90b3'); // highlight
+  px(ctx, pxX, 59, 56, 155, '#34425c');
+  px(ctx, pxX + 2, 59, 52, 155, '#5a6c8c');
+  px(ctx, pxX + 4, 59, 6, 155, '#7c90b3'); // highlight
   // FIDs Screen Frame
   px(ctx, pxX + 4, 104, 48, 42, '#0a101f');
   px(ctx, pxX + 5, 105, 46, 8, '#143b82');
@@ -1288,17 +1290,17 @@ function buildTerminalBackground(includeSignText = true) {
   px(ctx, bx + 5, 209, 2, 5, '#7e8fa8');
   px(ctx, bx + 50, 209, 2, 5, '#7e8fa8');
 
-  // --- 5. Polished Terrazzo Concourse Floor with Deep Vertical Perspective (y: 214..480) ---
+  // --- 5. Polished Terrazzo Concourse Floor with Deep 5-Row Vertical Perspective (y: 214..540) ---
   const floorGrad = ctx.createLinearGradient(0, 214, 0, GAME_H);
   floorGrad.addColorStop(0, '#a3b2c7');
-  floorGrad.addColorStop(0.35, '#899ab3');
-  floorGrad.addColorStop(0.75, '#6b7d99');
-  floorGrad.addColorStop(1, '#4c5c75');
+  floorGrad.addColorStop(0.32, '#899ab3');
+  floorGrad.addColorStop(0.70, '#6b7d99');
+  floorGrad.addColorStop(1, '#485870');
   ctx.fillStyle = floorGrad;
   ctx.fillRect(0, 214, GAME_W, GAME_H - 214);
 
-  // Subtle horizontal perspective lane dividers & tile rows
-  const tileYs = [216, 224, 236, 252, 272, 298, 330, 368, 414, 464];
+  // Subtle horizontal perspective lane dividers & tile rows across full 540px height
+  const tileYs = [216, 224, 236, 252, 272, 298, 330, 368, 414, 466, 524];
   for (let i = 0; i < tileYs.length; i++) {
     const ty = tileYs[i];
     if (i % 2 === 0 && i < tileYs.length - 1) {
@@ -1314,7 +1316,7 @@ function buildTerminalBackground(includeSignText = true) {
   ctx.strokeStyle = 'rgba(26, 40, 66, 0.26)';
   ctx.lineWidth = 1;
   for (let i = -6; i <= 6; i++) {
-    const endX = vpX + i * 56;
+    const endX = vpX + i * 62;
     ctx.beginPath();
     ctx.moveTo(vpX + i * 16, 214);
     ctx.lineTo(endX, GAME_H);
@@ -1333,12 +1335,12 @@ function buildTerminalBackground(includeSignText = true) {
     ctx.fill();
   }
 
-  // Subtle concourse carpet accent strip along middle walkway (Lane 1)
-  ctx.fillStyle = 'rgba(20, 62, 138, 0.16)';
-  ctx.fillRect(0, 298, GAME_W, 20);
-  ctx.fillStyle = 'rgba(227, 46, 36, 0.18)';
-  ctx.fillRect(0, 298, GAME_W, 1);
-  ctx.fillRect(0, 317, GAME_W, 1);
+  // Subtle concourse carpet accent strip along middle walkway (Lane 2)
+  ctx.fillStyle = 'rgba(20, 62, 138, 0.15)';
+  ctx.fillRect(0, 354, GAME_W, 24);
+  ctx.fillStyle = 'rgba(227, 46, 36, 0.17)';
+  ctx.fillRect(0, 354, GAME_W, 1);
+  ctx.fillRect(0, 377, GAME_W, 1);
 
   return canvas;
 }
@@ -1365,24 +1367,24 @@ function buildSimpleTerminalBackground() {
   px(ctx, 0, 154, GAME_W, 2, '#7d8a9c');
 
   // Softened Terminal Window Mullions & Transom Bars
-  for (let wx = 0; wx <= GAME_W; wx += 45) {
+  for (const wx of [0, 53, 106, 162, 215, 267]) {
     ctx.fillStyle = 'rgba(43, 57, 82, 0.40)';
     ctx.fillRect(wx, 58, 3, 126);
     ctx.fillStyle = 'rgba(76, 98, 133, 0.40)';
     ctx.fillRect(wx + 1, 58, 1, 126);
   }
   ctx.fillStyle = 'rgba(43, 57, 82, 0.45)';
-  ctx.fillRect(0, 96, GAME_W, 2);
+  ctx.fillRect(0, 109, GAME_W, 3);
   px(ctx, 0, 180, GAME_W, 6, '#36455e');
   px(ctx, 0, 180, GAME_W, 2, '#6980a3');
 
-  // 3. Terminal Ceiling Beam & Subtle Skylights (y: 45..58)
-  px(ctx, 0, 45, GAME_W, 13, '#1a253b');
-  px(ctx, 0, 56, GAME_W, 2, '#3a4e73');
+  // 3. Terminal Ceiling Beam & Subtle Skylights (y: 45..59)
+  px(ctx, 0, 45, GAME_W, 14, '#1a253b');
+  px(ctx, 0, 57, GAME_W, 2, '#3a4e73');
   for (let sx = 10; sx < GAME_W; sx += 64) {
-    px(ctx, sx, 47, 46, 6, '#263859');
-    px(ctx, sx + 2, 48, 42, 4, '#4e7ea8');
-    px(ctx, sx + 4, 49, 38, 2, '#86b5db');
+    px(ctx, sx, 48, 46, 6, '#263859');
+    px(ctx, sx + 2, 49, 42, 4, '#4e7ea8');
+    px(ctx, sx + 4, 50, 38, 2, '#86b5db');
   }
 
   // 4. Clean Back Wall Concourse Strip (y: 186..214)
@@ -1390,16 +1392,16 @@ function buildSimpleTerminalBackground() {
   px(ctx, 0, 186, GAME_W, 2, '#eef4fc');
   px(ctx, 0, 211, GAME_W, 3, '#6e7c94');
 
-  // 5. Polished Terrazzo Concourse Floor (y: 214..480)
+  // 5. Polished Terrazzo Concourse Floor (y: 214..540)
   const floorGrad = ctx.createLinearGradient(0, 214, 0, GAME_H);
   floorGrad.addColorStop(0, '#a3b2c7');
-  floorGrad.addColorStop(0.35, '#899ab3');
-  floorGrad.addColorStop(0.75, '#6b7d99');
-  floorGrad.addColorStop(1, '#4c5c75');
+  floorGrad.addColorStop(0.32, '#899ab3');
+  floorGrad.addColorStop(0.70, '#6b7d99');
+  floorGrad.addColorStop(1, '#485870');
   ctx.fillStyle = floorGrad;
   ctx.fillRect(0, 214, GAME_W, GAME_H - 214);
 
-  const tileYs = [216, 224, 236, 252, 272, 298, 330, 368, 414, 464];
+  const tileYs = [216, 224, 236, 252, 272, 298, 330, 368, 414, 466, 524];
   for (let i = 0; i < tileYs.length; i++) {
     const ty = tileYs[i];
     if (i % 2 === 0 && i < tileYs.length - 1) {
@@ -1414,7 +1416,7 @@ function buildSimpleTerminalBackground() {
   ctx.strokeStyle = 'rgba(26, 40, 66, 0.22)';
   ctx.lineWidth = 1;
   for (let i = -6; i <= 6; i++) {
-    const endX = vpX + i * 56;
+    const endX = vpX + i * 62;
     ctx.beginPath();
     ctx.moveTo(vpX + i * 16, 214);
     ctx.lineTo(endX, GAME_H);
@@ -1422,10 +1424,10 @@ function buildSimpleTerminalBackground() {
   }
 
   ctx.fillStyle = 'rgba(20, 62, 138, 0.14)';
-  ctx.fillRect(0, 298, GAME_W, 20);
+  ctx.fillRect(0, 354, GAME_W, 24);
   ctx.fillStyle = 'rgba(227, 46, 36, 0.16)';
-  ctx.fillRect(0, 298, GAME_W, 1);
-  ctx.fillRect(0, 317, GAME_W, 1);
+  ctx.fillRect(0, 354, GAME_W, 1);
+  ctx.fillRect(0, 377, GAME_W, 1);
 
   return canvas;
 }

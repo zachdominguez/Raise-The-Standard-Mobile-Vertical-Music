@@ -954,6 +954,44 @@ class ArcadeAudio {
     });
   }
 
+  // Terminal Window Shatter: crisp high-frequency glass burst + cascading crystalline shards!
+  playGlassBreak() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    // 1. Sharp glass crash burst (high-passed white noise)
+    const burst = this.ctx.createBufferSource();
+    burst.buffer = this.noiseBuffer;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(2600, now);
+    const bg = this.ctx.createGain();
+    bg.gain.setValueAtTime(0.38, now);
+    bg.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    burst.connect(hp);
+    hp.connect(bg);
+    bg.connect(this.sfxGain);
+    burst.start(now);
+    burst.stop(now + 0.24);
+
+    // 2. Sparkling falling glass shard tinkles
+    const freqs = [3120, 2640, 3880, 2240, 3420, 1980, 2940];
+    freqs.forEach((f, i) => {
+      const t = now + 0.02 + i * 0.032;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = i % 2 === 0 ? 'triangle' : 'sine';
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.exponentialRampToValueAtTime(f * 0.82, t + 0.055);
+      g.gain.setValueAtTime(0.14 * (1 - i * 0.09), t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+      o.connect(g);
+      g.connect(this.sfxGain);
+      o.start(t);
+      o.stop(t + 0.065);
+    });
+  }
+
   _playPenaltyBuzzer(t, delay = 0.08) {
     const start = t + delay;
     const o = this.ctx.createOscillator();

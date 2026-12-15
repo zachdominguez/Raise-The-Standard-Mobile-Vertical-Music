@@ -7,20 +7,24 @@ window.APA = window.APA || {};
 const { GAME_W, drawPixelText } = window.APA;
 
 const AIM_BOUNDS = {
-  minY: 172,
-  maxY: 366,
-  defaultY: 288,
-  lowY: 350,
-  highY: 228,
+  minY: 62,
+  maxY: 516,
+  defaultY: 344,
+  lowY: 478,
+  highY: 238,
 };
 
 const LANES = [
-  // Lane 0: Far background near terminal windows (+125 FAR!)
-  { index: 0, yBase: 256, scale: 0.62, zCenter: 0.90, zMin: 0.78, zMax: 1.00, speedMul: 0.56 },
-  // Lane 1: Mid-ground concourse walkway (+100)
-  { index: 1, yBase: 318, scale: 0.86, zCenter: 0.62, zMin: 0.50, zMax: 0.74, speedMul: 0.74 },
-  // Lane 2: Foreground near player (+50)
-  { index: 2, yBase: 388, scale: 1.12, zCenter: 0.34, zMin: 0.22, zMax: 0.46, speedMul: 0.94 },
+  // Lane 0: Furthest near terminal windows (+125 FAR!)
+  { index: 0, yBase: 266, scale: 0.72, zCenter: 0.92, zMin: 0.84, zMax: 1.00, speedMul: 0.50 },
+  // Lane 1: Mid-Far walkway (+100)
+  { index: 1, yBase: 320, scale: 0.88, zCenter: 0.76, zMin: 0.68, zMax: 0.84, speedMul: 0.66 },
+  // Lane 2: Center concourse (+100)
+  { index: 2, yBase: 382, scale: 1.04, zCenter: 0.58, zMin: 0.50, zMax: 0.66, speedMul: 0.82 },
+  // Lane 3: Mid-Close concourse (+50)
+  { index: 3, yBase: 452, scale: 1.22, zCenter: 0.40, zMin: 0.32, zMax: 0.48, speedMul: 0.98 },
+  // Lane 4: Foreground close row (+50)
+  { index: 4, yBase: 528, scale: 1.40, zCenter: 0.22, zMin: 0.14, zMax: 0.30, speedMul: 1.14 },
 ];
 
 const TRAVELER_TYPES = ['coffee', 'stroller', 'suitcase', 'tourist', 'phone', 'wheelchair'];
@@ -37,7 +41,8 @@ class Character {
     this.baseSpeed = speed;
     this.speed = speed;
 
-    this.x = dir === 1 ? -34 * this.lane.scale : GAME_W + 34 * this.lane.scale;
+    const s = this.getScale();
+    this.x = dir === 1 ? -38 * s : GAME_W + 38 * s;
     this.y = this.lane.yBase;
 
     this.animTime = Math.random() * 10;
@@ -51,26 +56,32 @@ class Character {
     this.bubbleColor = '#ffffff';
     this.alive = true;
 
-    // Randomly select ~35% of travelers to stop mid-terminal, pause, and turn around!
-    this.willTurnAround = !isPilot && Math.random() < 0.35;
+    // Randomly select ~32% of travelers to stop mid-terminal, pause, and turn around!
+    this.willTurnAround = !isPilot && Math.random() < 0.32;
     this.hasTurnedAround = false;
     this.turnX = 48 + Math.random() * (GAME_W - 96);
     this.turnPauseTimer = 0;
     this.turnPauseDuration = 0;
   }
 
+  getScale() {
+    // Enlarge travelers prominently across all 5 lanes while keeping pilots crisp & readable
+    return this.isPilot ? this.lane.scale * 1.05 : this.lane.scale * 1.18;
+  }
+
   getHitWidth() {
-    if (this.isPilot) return 15 * this.lane.scale;
-    if (this.travelerType === 'stroller' || this.travelerType === 'wheelchair') return 21 * this.lane.scale;
-    return 13 * this.lane.scale;
+    const s = this.getScale();
+    if (this.isPilot) return 15 * s;
+    if (this.travelerType === 'stroller' || this.travelerType === 'wheelchair') return 21 * s;
+    return 13 * s;
   }
 
   getChestY() {
-    return this.y - 36 * this.lane.scale;
+    return this.y - 36 * this.getScale();
   }
 
   getHitYBounds() {
-    const s = this.lane.scale;
+    const s = this.getScale();
     return {
       top: this.y - 54 * s,
       bottom: this.y + 4 * s,
@@ -156,33 +167,34 @@ class Character {
       }
     }
 
-    this.animTime += dt * (this.wasHit || this.hasLanyard ? 9.5 : 6.8) * rushMul;
+    // Walk cycle speed adapts naturally to character movement speed (slow wheelchairs, fast sprinters!)
+    const speedRatio = Math.max(0.42, Math.min(1.8, this.speed / 48));
+    this.animTime += dt * (this.wasHit || this.hasLanyard ? 9.5 : 6.4 * speedRatio) * rushMul;
 
     // Special hit motion physics per traveler
+    const cs = this.getScale();
     this.jumpOffset = 0;
     if (this.wasHit) {
       if (this.travelerType === 'coffee' && this.hitTimer < 0.34) {
-        // Startled upward hop!
-        this.jumpOffset = -Math.sin((this.hitTimer / 0.34) * Math.PI) * 14 * this.lane.scale;
+        this.jumpOffset = -Math.sin((this.hitTimer / 0.34) * Math.PI) * 14 * cs;
       } else if (this.travelerType === 'suitcase') {
         if (this.hitTimer < 0.45) {
-          this.jumpOffset = Math.sin((this.hitTimer / 0.45) * Math.PI) * 3 * this.lane.scale;
+          this.jumpOffset = Math.sin((this.hitTimer / 0.45) * Math.PI) * 3 * cs;
         } else {
-          this.speed = this.baseSpeed * 1.45; // Recovers and hustles off!
+          this.speed = this.baseSpeed * 1.45;
         }
       } else if (this.travelerType === 'phone' && this.hitTimer < 0.30) {
-        this.jumpOffset = -Math.sin((this.hitTimer / 0.30) * Math.PI) * 9 * this.lane.scale;
+        this.jumpOffset = -Math.sin((this.hitTimer / 0.30) * Math.PI) * 9 * cs;
       } else if (this.travelerType === 'tourist' && this.hitTimer < 0.25) {
-        this.jumpOffset = -Math.sin((this.hitTimer / 0.25) * Math.PI) * 7 * this.lane.scale;
+        this.jumpOffset = -Math.sin((this.hitTimer / 0.25) * Math.PI) * 7 * cs;
       }
     } else if (this.hasLanyard && this.hitTimer < 0.22) {
-      // Subtle proud bounce when lanyard snaps on
-      this.jumpOffset = -Math.sin((this.hitTimer / 0.22) * Math.PI) * 5 * this.lane.scale;
+      this.jumpOffset = -Math.sin((this.hitTimer / 0.22) * Math.PI) * 5 * cs;
     }
 
     this.x += this.dir * this.speed * this.lane.speedMul * rushMul * dt;
 
-    const margin = 65 * this.lane.scale;
+    const margin = 72 * cs;
     if ((this.dir === 1 && this.x > GAME_W + margin) || (this.dir === -1 && this.x < -margin)) {
       this.alive = false;
     }
@@ -200,7 +212,7 @@ class Character {
       img = this.wasHit ? sheet.hit[phase] : sheet.walk[phase];
     }
 
-    const s = this.lane.scale;
+    const s = this.getScale();
     const drawW = Math.round(img.width * s);
     const drawH = Math.round(img.height * s);
     const drawX = Math.round(this.x);
@@ -217,7 +229,7 @@ class Character {
     // Draw character anchored at feet center
     ctx.drawImage(img, -Math.round(drawW / 2), -drawH, drawW, drawH);
 
-    // Subtle gleaming wing shimmer on unhitted pilots so they pop cleanly in all 3 lanes!
+    // Subtle gleaming wing shimmer on unhit pilots so they pop cleanly in all 5 lanes!
     if (this.isPilot && !this.hasLanyard && Math.sin(nowSec * 9 + this.x * 0.05) > 0.72) {
       ctx.fillStyle = '#ffffff';
       const gx = Math.round(-4 * s);
@@ -230,13 +242,12 @@ class Character {
       const lan = sprites.neckLanyard;
       const lw = Math.round(lan.width * s * 0.85);
       const lh = Math.round(lan.height * s * 0.85);
-      // Positioned cleanly over the pilot's white collar & dark navy tie!
       const lx = Math.round(-5 * s);
       const ly = Math.round(-44 * s);
       ctx.drawImage(lan, lx, ly, lw, lh);
     }
 
-    // Crisp 1987 Sega arcade hit-flash (brightness/alpha flicker — zero bounding-box artifact!)
+    // Crisp 1987 Sega arcade hit-flash
     if (this.hitFlash > 0 && Math.floor(this.hitFlash * 28) % 2 === 0) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -259,7 +270,7 @@ class Character {
       });
     }
 
-    // Comic Reaction Speech Bubble above hit travelers (unflipped & clamped cleanly inside 270px width!)
+    // Comic Reaction Speech Bubble above hit travelers (clamped inside 270px width!)
     if (this.wasHit && this.bubbleTimer > 0 && this.bubbleText) {
       const bounce = Math.sin(this.hitTimer * 18) * 2;
       const padX = 5;
@@ -276,7 +287,6 @@ class Character {
       ctx.fillRect(bx - Math.round(boxW / 2) - 1, by - 1, boxW + 2, boxH + 2);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(bx - Math.round(boxW / 2), by, boxW, boxH);
-      // Speech tail
       ctx.fillStyle = '#0c1220';
       ctx.fillRect(bx - 2, by + boxH + 1, 4, 3);
       ctx.fillStyle = '#ffffff';
@@ -288,20 +298,22 @@ class Character {
   }
 }
 
-// --- 3D Perspective Thrown Lanyard Projectile (Height & Depth Adjustable!) ---
+// --- 3D Perspective Thrown Lanyard Projectile (5 Lanes + Background Props & Windows!) ---
 class LanyardProjectile {
   constructor(startX, targetX, targetY = AIM_BOUNDS.defaultY) {
     this.startX = startX;
     this.targetX = targetX;
     this.targetY = Math.max(AIM_BOUNDS.minY, Math.min(AIM_BOUNDS.maxY, targetY));
 
-    // Normalized elevation: 0 = LOW (Close Lane 2), 0.5 = MID (Lane 1), 1 = HIGH (Far Lane 0)
+    // Normalized elevation across all 5 lanes (0 = Close Lane 4, 1 = Far Lane 0 / Windows)
     this.elev = Math.max(0, Math.min(1, (AIM_BOUNDS.lowY - this.targetY) / (AIM_BOUNDS.lowY - AIM_BOUNDS.highY)));
-    this.targetZ = 0.34 + this.elev * (0.90 - 0.34);
-    this.maxZ = Math.min(1.04, this.targetZ + 0.14);
-    this.loft = 10 + this.elev * 28;
+    this.isBackWallShot = this.targetY < 214;
+    this.targetZ = this.isBackWallShot ? 0.96 : 0.22 + this.elev * (0.92 - 0.22);
+    this.maxZ = Math.min(1.06, this.targetZ + 0.12);
+    this.loft = this.isBackWallShot ? 28 : 8 + this.elev * 26;
 
-    this.startY = 446 - Math.round((this.elev - 0.5) * 14);
+    // Launches smoothly from bottom edge (no player arm blocking foreground!)
+    this.startY = 550;
     this.x = startX;
     this.y = this.startY;
     this.z = 0;
@@ -314,18 +326,16 @@ class LanyardProjectile {
 
   update(dt) {
     this.prevZ = this.z;
-    this.z += dt * 2.45; // Crisp Shinobi depth travel speed
-    this.spinFrame += dt * 36; // Fast Shinobi shuriken spin!
+    this.z += dt * 2.55;
+    this.spinFrame += dt * 36;
 
     const u = this.z / this.targetZ;
     this.x = this.startX + (this.targetX - this.startX) * Math.min(1, u);
 
     if (u <= 1) {
-      // Smooth perspective lob from player's hand to exact aimed height/depth!
       const persp = 1 - Math.pow(1 - u, 2.0);
       this.y = this.startY + (this.targetY - this.startY) * persp - Math.sin(u * Math.PI) * this.loft;
     } else {
-      // Gentle gravity drop past the aimed depth so low/mid misses don't snipe distant lanes
       const over = u - 1;
       this.y = this.targetY + over * over * 200 + over * 28;
     }
@@ -339,15 +349,15 @@ class LanyardProjectile {
   }
 
   getScale() {
-    return Math.max(0.30, 1.26 * (1 - 0.66 * Math.min(1, this.z)));
+    return Math.max(0.30, 1.32 * (1 - 0.68 * Math.min(1, this.z)));
   }
 
   draw(ctx, sprites) {
     const scale = this.getScale();
 
     // Subtle ground shadow directly below projectile in perspective
-    const shadowY = 468 + (248 - 468) * Math.min(1, this.z);
-    ctx.fillStyle = 'rgba(0, 10, 26, 0.28)';
+    const shadowY = 532 + (248 - 532) * Math.min(1, this.z);
+    ctx.fillStyle = 'rgba(0, 10, 26, 0.26)';
     ctx.fillRect(
       Math.round(this.x - 10 * scale),
       Math.round(shadowY),
@@ -355,7 +365,7 @@ class LanyardProjectile {
       Math.max(1, Math.round(3 * scale))
     );
 
-    // Classic 16-bit motion ghost trail (red & blue energy afterimages!)
+    // Classic 16-bit motion ghost trail
     for (let i = 0; i < this.trail.length - 1; i++) {
       const tr = this.trail[i];
       const alpha = (i + 1) * 0.12;
@@ -827,6 +837,144 @@ class AirportTrashCan {
   }
 }
 
+// --- Destructible Individual Terminal Window Pane (Shatters Individually, 0 Points!) ---
+class TerminalWindowPane {
+  constructor(x, y, w, h) {
+    this.x = x;
+    this.y = y;
+    this.w = w;
+    this.h = h;
+    this.broken = false;
+    this.breakAge = 0;
+    this.hitX = x + w / 2;
+    this.hitY = y + h / 2;
+  }
+
+  contains(pxX, pxY) {
+    return pxX >= this.x && pxX <= this.x + this.w && pxY >= this.y && pxY <= this.y + this.h;
+  }
+
+  hit(pxX, pxY) {
+    if (this.broken) return false;
+    this.broken = true;
+    this.breakAge = 0;
+    this.hitX = Math.max(this.x + 8, Math.min(this.x + this.w - 8, pxX));
+    this.hitY = Math.max(this.y + 8, Math.min(this.y + this.h - 8, pxY));
+    return true;
+  }
+
+  update(dt) {
+    if (this.broken) {
+      this.breakAge += dt;
+    }
+  }
+
+  draw(ctx) {
+    const { x, y, w, h } = this;
+
+    if (!this.broken) {
+      // Subtle diagonal glass glare streak on intact window pane
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(225, 244, 255, 0.11)';
+      ctx.beginPath();
+      ctx.moveTo(x + 8, y);
+      ctx.lineTo(x + 17, y);
+      ctx.lineTo(x + 2, y + 26);
+      ctx.lineTo(x - 7, y + 26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // --- BROKEN GLASS PANE: Jagged Perimeter Shards, Radial Cracks & Shattered Hole ---
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+
+    // Brief icy white flash right on impact
+    if (this.breakAge < 0.14) {
+      const fa = (1 - this.breakAge / 0.14) * 0.65;
+      ctx.fillStyle = `rgba(230, 248, 255, ${fa})`;
+      ctx.fillRect(x, y, w, h);
+    }
+
+    // Slight cool open-air depth contrast inside broken window frame
+    ctx.fillStyle = 'rgba(6, 18, 40, 0.22)';
+    ctx.fillRect(x, y, w, h);
+
+    // Jagged remaining glass teeth clinging around all 4 edges of the frame
+    const drawShardTri = (x1, y1, x2, y2, x3, y3, fill) => {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.lineTo(x3, y3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    };
+
+    const glassFill = 'rgba(182, 228, 255, 0.52)';
+    const glassLight = 'rgba(232, 248, 255, 0.68)';
+
+    // Top edge jagged shards
+    drawShardTri(x, y, x + 15, y, x + 6, y + 11, glassLight);
+    drawShardTri(x + 14, y, x + 32, y, x + 24, y + 8, glassFill);
+    drawShardTri(x + 31, y, x + w, y, x + w - 5, y + 12, glassLight);
+
+    // Bottom edge jagged shards
+    drawShardTri(x, y + h, x + 17, y + h, x + 9, y + h - 10, glassFill);
+    drawShardTri(x + 16, y + h, x + 36, y + h, x + 28, y + h - 7, glassLight);
+    drawShardTri(x + 35, y + h, x + w, y + h, x + w - 6, y + h - 12, glassFill);
+
+    // Left & right side jagged teeth
+    drawShardTri(x, y + 10, x, y + 28, x + 8, y + 19, glassFill);
+    drawShardTri(x, y + h - 24, x, y + h - 8, x + 7, y + h - 15, glassLight);
+    drawShardTri(x + w, y + 11, x + w, y + 29, x + w - 8, y + 20, glassLight);
+    drawShardTri(x + w, y + h - 25, x + w, y + h - 9, x + w - 7, y + h - 16, glassFill);
+
+    // Crisp radial fracture lines running from impact point to remaining shards
+    const spokes = [
+      [x + 4, y + 4],
+      [x + w - 4, y + 4],
+      [x + 4, y + h - 4],
+      [x + w - 4, y + h - 4],
+      [x + w * 0.5, y + 2],
+      [x + w * 0.5, y + h - 2],
+    ];
+    ctx.strokeStyle = 'rgba(12, 28, 56, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const [tx, ty] of spokes) {
+      const mx = this.hitX + (tx - this.hitX) * 0.58;
+      const my = this.hitY + (ty - this.hitY) * 0.58;
+      ctx.moveTo(mx, my);
+      ctx.lineTo(tx, ty);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(236, 250, 255, 0.92)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const [tx, ty] of spokes) {
+      const mx = this.hitX + (tx - this.hitX) * 0.58;
+      const my = this.hitY + (ty - this.hitY) * 0.58;
+      ctx.moveTo(mx, my);
+      ctx.lineTo(tx, ty);
+    }
+    ctx.stroke();
+
+    ctx.restore();
+  }
+}
+
 Object.assign(window.APA, {
   AIM_BOUNDS,
   LANES,
@@ -839,5 +987,6 @@ Object.assign(window.APA, {
   PottedPlant,
   JetCoffeeSign,
   AirportTrashCan,
+  TerminalWindowPane,
 });
 })();
