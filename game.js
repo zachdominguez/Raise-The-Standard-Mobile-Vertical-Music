@@ -23,6 +23,7 @@ const {
   AirportTrashCan,
   TerminalWindowPane,
   DepartSign,
+  ApaLogoSign,
   IntroScreen,
   ExplainerVideo,
 } = window.APA;
@@ -94,6 +95,7 @@ class APARaiseTheStandardGame {
     this.plants = [new PottedPlant(88), new PottedPlant(244)];
     this.coffeeSign = new JetCoffeeSign();
     this.departSign = new DepartSign();
+    this.apaSign = new ApaLogoSign();
     this.trashCans = [new AirportTrashCan(135)];
     this.windowPanes = this._createWindowPanes();
     this.spawnTimer = 0;
@@ -576,6 +578,7 @@ class APARaiseTheStandardGame {
     this.plants = [new PottedPlant(88), new PottedPlant(244)];
     this.coffeeSign = new JetCoffeeSign();
     this.departSign = new DepartSign();
+    this.apaSign = new ApaLogoSign();
     this.trashCans = [new AirportTrashCan(135)];
     this.windowPanes = this._createWindowPanes();
     this.spawnTimer = 0;
@@ -738,6 +741,17 @@ class APARaiseTheStandardGame {
 
     // 2. Destructible Back-Wall Props & Individual Breakable Windows (0 pts given or lost!)
     if (proj.alive && proj.z >= 0.84) {
+      // A0. Illuminated "APA" Logo Lightbox Sign above DEPART pillar (lights up & glows inside when hit!)
+      if (
+        this.apaSign &&
+        Math.abs(proj.x - this.apaSign.cx) <= 27 &&
+        Math.abs(proj.y - this.apaSign.cy) <= 19
+      ) {
+        proj.alive = false;
+        this._onApaSignHit(proj.x, proj.y);
+        return;
+      }
+
       // A. "DEPART" Central Pillar Sign (1st hit: falls crooked; 2nd hit: falls on the ground!)
       if (
         this.departSign &&
@@ -793,6 +807,28 @@ class APARaiseTheStandardGame {
           return;
         }
       }
+    }
+  }
+
+  _onApaSignHit(hx, hy) {
+    if (!this.apaSign) return;
+    this.apaSign.hit();
+    // APA lightbox illuminates with bright glow — 0 pts, streak untouched!
+    this.audio.playSignLightOn();
+
+    const cols = ['#ffffff', '#a8e4ff', '#ffd447', '#ec1c24'];
+    for (let i = 0; i < 14; i++) {
+      this.particles.push(
+        new Particle(
+          this.apaSign.cx + (Math.random() - 0.5) * 40,
+          this.apaSign.cy + (Math.random() - 0.5) * 24,
+          (Math.random() - 0.5) * 90,
+          -20 - Math.random() * 48,
+          cols[i % cols.length],
+          2,
+          0.48 + Math.random() * 0.18
+        )
+      );
     }
   }
 
@@ -941,10 +977,12 @@ class APARaiseTheStandardGame {
     this.streakPips++;
     if (this.streak > this.bestStreak) this.bestStreak = this.streak;
 
-    // Distance-based pilot scoring across 5 rows (furthest top row = +150!)
+    // Distance-based pilot scoring across 5 rows (furthest top row = +175 in bright green!)
     let pts = 100;
     let popLabel = '+100';
-    let popColor = '#6eff8e';
+    let popColor = '#a8f0ff';
+    let popScale = 1;
+    const isTopFarPilot = pilot.laneIndex === 0;
     if (pilot.laneIndex >= 3) {
       pts = 50;
       popLabel = '+50';
@@ -953,37 +991,44 @@ class APARaiseTheStandardGame {
       pts = 125;
       popLabel = '+125';
       popColor = '#ffe552';
-    } else if (pilot.laneIndex === 0) {
-      pts = 150;
-      popLabel = '+150 FAR!';
-      popColor = '#ffd447';
+    } else if (isTopFarPilot) {
+      pts = 175;
+      popLabel = '+175 FAR!';
+      popColor = '#3dff7c';
+      popScale = 2;
     }
 
     this.pilotPoints += pts;
     this.score += pts;
 
-    const colors = ['#ffd447', '#ffffff', '#e32e24', '#3388ff'];
-    for (let i = 0; i < 16; i++) {
-      const ang = (i / 16) * Math.PI * 2 + Math.random() * 0.2;
+    const colors = isTopFarPilot
+      ? ['#3dff7c', '#ffffff', '#ffd447', '#3388ff']
+      : ['#ffd447', '#ffffff', '#e32e24', '#3388ff'];
+    for (let i = 0; i < (isTopFarPilot ? 20 : 16); i++) {
+      const ang = (i / (isTopFarPilot ? 20 : 16)) * Math.PI * 2 + Math.random() * 0.2;
       const spd = 45 + Math.random() * 75;
       this.particles.push(
         new Particle(hx, hy, Math.cos(ang) * spd, Math.sin(ang) * spd - 25, colors[i % colors.length], 3, 0.48)
       );
     }
 
-    this.popups.push(new FloatingPopup(popLabel, pilot.x, pilot.y - 54 * pilot.getScale(), popColor, 1));
-    this.audio.playPilotHit(this.streak);
+    this.popups.push(new FloatingPopup(popLabel, pilot.x, pilot.y - 54 * pilot.getScale(), popColor, popScale));
+    if (isTopFarPilot) {
+      this.audio.playFarShotExclamation();
+    } else {
+      this.audio.playPilotHit(this.streak);
+    }
 
-    // 7-IN-A-ROW "RAISE THE STANDARD!" STREAK BONUS!
+    // 7-IN-A-ROW "RAISE THE STANDARD!" STREAK BONUS (+500!)
     if (this.streakPips >= STREAK_TARGET) {
       this.rtsBonuses++;
-      this.score += 250;
+      this.score += 500;
       this.rtsBannerTimer = 2.05;
       this.goldFlash = 0.28;
       this.screenShake = 0.16;
 
       this.popups.push(
-        new FloatingPopup('+250 BONUS!', pilot.x, pilot.y - 68 * pilot.getScale(), '#ffd447', 1)
+        new FloatingPopup('+500 BONUS!', pilot.x, pilot.y - 72 * pilot.getScale(), '#3dff7c', 2)
       );
 
       for (let i = 0; i < 24; i++) {
@@ -1252,6 +1297,7 @@ class APARaiseTheStandardGame {
       for (const wp of this.windowPanes) wp.update(dt);
       for (const pl of this.plants) pl.update(dt);
       if (this.coffeeSign) this.coffeeSign.update(dt);
+      if (this.apaSign) this.apaSign.update(dt);
       if (this.departSign) this.departSign.update(dt);
       for (const tc of this.trashCans) tc.update(dt);
       for (const fp of this.floorProps) fp.update(dt);
@@ -1276,6 +1322,7 @@ class APARaiseTheStandardGame {
       for (const wp of this.windowPanes) wp.update(dt);
       for (const pl of this.plants) pl.update(dt);
       if (this.coffeeSign) this.coffeeSign.update(dt);
+      if (this.apaSign) this.apaSign.update(dt);
       if (this.departSign) this.departSign.update(dt);
       for (const tc of this.trashCans) tc.update(dt);
       for (const pop of this.popups) pop.update(dt);
@@ -1372,10 +1419,13 @@ class APARaiseTheStandardGame {
     // 2b. Individual Breakable Terminal Window Panes (glass glint / shattered cracks & shards!)
     for (const wp of this.windowPanes) wp.draw(ctx);
 
-    // 2c. Destructible Back-Wall Props (Potted Palms, JET COFFEE Sign, Trash Can, 2-Hit DEPART Sign)
+    // 2c. Interactive Back-Wall Props (Potted Palms, JET COFFEE Sign, Trash Can, APA Lightbox & 2-Hit DEPART Sign)
     for (const pl of this.plants) pl.draw(ctx);
     if (this.coffeeSign) this.coffeeSign.draw(ctx);
     for (const tc of this.trashCans) tc.draw(ctx);
+    if (this.apaSign) {
+      this.apaSign.draw(ctx, this.nowSec);
+    }
     if (this.departSign) {
       this.departSign.draw(ctx, this.fidsRows, this.fidsScroll, this.finalCallTriggered, this.nowSec);
     }
@@ -1594,7 +1644,7 @@ class APARaiseTheStandardGame {
       ctx.restore();
     }
 
-    // 2. 7-IN-A-ROW "RAISE THE STANDARD!" CELEBRATION BANNER
+    // 2. 7-IN-A-ROW "RAISE THE STANDARD!" CELEBRATION BANNER (+500 BONUS!)
     if (this.rtsBannerTimer > 0) {
       const t = this.nowSec;
       const flash = Math.floor(t * 14) % 2 === 0;
@@ -1602,11 +1652,11 @@ class APARaiseTheStandardGame {
       const y = Math.round(52 + (1 - slideIn) * -36);
 
       ctx.fillStyle = 'rgba(7, 16, 40, 0.94)';
-      ctx.fillRect(10, y, GAME_W - 20, 44);
+      ctx.fillRect(10, y, GAME_W - 20, 54);
       ctx.fillStyle = flash ? '#e32e24' : '#1c55b8';
       ctx.fillRect(10, y, GAME_W - 20, 3);
       ctx.fillStyle = flash ? '#1c55b8' : '#e32e24';
-      ctx.fillRect(10, y + 41, GAME_W - 20, 3);
+      ctx.fillRect(10, y + 51, GAME_W - 20, 3);
 
       drawPixelText(ctx, 'RAISE THE STANDARD!', GAME_W / 2, y + 9, {
         scale: 2,
@@ -1614,9 +1664,10 @@ class APARaiseTheStandardGame {
         outline: '#0a1430',
         align: 'center',
       });
-      drawPixelText(ctx, '7 STREAK!  +250 BONUS', GAME_W / 2, y + 29, {
-        scale: 1,
-        color: '#7cd8ff',
+      drawPixelText(ctx, '+500 BONUS!', GAME_W / 2, y + 31, {
+        scale: 2,
+        color: '#3dff7c',
+        outline: '#0a1430',
         align: 'center',
       });
     }
@@ -1768,7 +1819,7 @@ class APARaiseTheStandardGame {
     const rows = [
       { label: 'PILOTS',       val: `${this.pilotsHit} (+${this.pilotPoints})`, col: '#6eff8e' },
       { label: 'TRAVELERS',    val: `${this.travelersHit} (-${this.travelersHit * 50})`, col: this.travelersHit > 0 ? '#ff6961' : '#8ab8ff' },
-      { label: 'STREAK BONUS', val: `${this.rtsBonuses} (+${this.rtsBonuses * 250})`, col: '#ffd447' },
+      { label: 'STREAK BONUS', val: `${this.rtsBonuses} (+${this.rtsBonuses * 500})`, col: '#ffd447' },
       { label: 'ACCURACY',     val: `${acc}%  MAX ${this.bestStreak}`, col: '#78d4ff' },
     ];
 

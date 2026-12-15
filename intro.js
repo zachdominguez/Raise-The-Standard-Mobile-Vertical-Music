@@ -311,15 +311,15 @@ class ExplainerVideo {
       {
         id: 0,
         range: 'top',
-        label: '+150 FAR!',
-        color: '#ffd447',
+        label: '+175 FAR!',
+        color: '#3dff7c',
         x: 68,
         y: 216,
         dir: 1,
-        speed: 40,
+        speed: 62,
         scale: 0.64,
         pilotIdx: 3,
-        walkRate: 8,
+        walkRate: 11,
         shrink: 0.66,
         loft: 36,
         hit: false,
@@ -334,7 +334,7 @@ class ExplainerVideo {
         x: 202,
         y: 288,
         dir: -1,
-        speed: 46,
+        speed: 50,
         scale: 0.80,
         pilotIdx: 2,
         walkRate: 9,
@@ -348,14 +348,14 @@ class ExplainerVideo {
         id: 2,
         range: 'mid',
         label: '+100',
-        color: '#6eff8e',
+        color: '#a8f0ff',
         x: 82,
         y: 368,
         dir: 1,
-        speed: 52,
+        speed: 44,
         scale: 0.98,
         pilotIdx: 1,
-        walkRate: 10,
+        walkRate: 8,
         shrink: 0.40,
         loft: 20,
         hit: false,
@@ -370,10 +370,10 @@ class ExplainerVideo {
         x: 190,
         y: 458,
         dir: -1,
-        speed: 58,
+        speed: 34,
         scale: 1.18,
         pilotIdx: 0,
-        walkRate: 12,
+        walkRate: 7,
         shrink: 0.24,
         loft: 12,
         hit: false,
@@ -613,7 +613,11 @@ class ExplainerVideo {
             thr.pilot.pendingHit = false;
             thr.pilot.hitAge = 0;
             this.s1HitCount++;
-            this.audio.playPilotHit(this.s1HitCount);
+            if (thr.pilot.range === 'top') {
+              this.audio.playFarShotExclamation();
+            } else {
+              this.audio.playPilotHit(this.s1HitCount);
+            }
           } else if (!thr.pilot) {
             this.audio.playMiss();
           }
@@ -1083,11 +1087,11 @@ class ExplainerVideo {
         align: 'center',
       });
 
-      drawApaLogo(ctx, boxX + 54, boxY + 30, 0.56);
-      drawPixelText(ctx, '+250 BONUS!', boxX + 82, boxY + 36, {
-        scale: 1,
-        color: '#6eff8e',
-        align: 'left',
+      drawPixelText(ctx, '+500 BONUS!', GAME_W / 2, boxY + 34, {
+        scale: 2,
+        color: '#3dff7c',
+        outline: '#070f24',
+        align: 'center',
       });
     }
   }

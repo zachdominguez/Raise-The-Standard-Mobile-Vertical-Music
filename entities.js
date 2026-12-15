@@ -4,7 +4,7 @@
 
 (function () {
 window.APA = window.APA || {};
-const { GAME_W, drawPixelText } = window.APA;
+const { GAME_W, drawPixelText, drawApaLogo } = window.APA;
 
 const AIM_BOUNDS = {
   minY: 62,
@@ -15,16 +15,16 @@ const AIM_BOUNDS = {
 };
 
 const LANES = [
-  // Lane 0: Top row moving right along the bottom of the terminal windows (+125 FAR!)
-  { index: 0, yBase: 216, scale: 0.64, zCenter: 0.92, zMin: 0.84, zMax: 1.00, speedMul: 0.50 },
-  // Lane 1: Upper-Mid walkway (+100)
-  { index: 1, yBase: 282, scale: 0.82, zCenter: 0.76, zMin: 0.68, zMax: 0.84, speedMul: 0.66 },
+  // Lane 0: Very top row along bottom of windows (+175 FAR! — fastest pilots!)
+  { index: 0, yBase: 216, scale: 0.64, zCenter: 0.92, zMin: 0.84, zMax: 1.00, speedMul: 0.74, pilotSpeedMul: 1.28 },
+  // Lane 1: Upper-Mid walkway (+125)
+  { index: 1, yBase: 282, scale: 0.82, zCenter: 0.76, zMin: 0.68, zMax: 0.84, speedMul: 0.78, pilotSpeedMul: 0.98 },
   // Lane 2: Center concourse (+100)
-  { index: 2, yBase: 356, scale: 1.00, zCenter: 0.58, zMin: 0.50, zMax: 0.66, speedMul: 0.82 },
-  // Lane 3: Lower-Mid concourse (+50)
-  { index: 3, yBase: 436, scale: 1.18, zCenter: 0.40, zMin: 0.32, zMax: 0.48, speedMul: 0.98 },
-  // Lane 4: Foreground close row (+50)
-  { index: 4, yBase: 524, scale: 1.38, zCenter: 0.22, zMin: 0.14, zMax: 0.30, speedMul: 1.14 },
+  { index: 2, yBase: 356, scale: 1.00, zCenter: 0.58, zMin: 0.50, zMax: 0.66, speedMul: 0.80, pilotSpeedMul: 0.84 },
+  // Lane 3: Lower-Mid concourse (+50 — slower near bottom)
+  { index: 3, yBase: 436, scale: 1.18, zCenter: 0.40, zMin: 0.32, zMax: 0.48, speedMul: 0.62, pilotSpeedMul: 0.62 },
+  // Lane 4: Foreground close row (+50 — slowest near bottom)
+  { index: 4, yBase: 524, scale: 1.38, zCenter: 0.22, zMin: 0.14, zMax: 0.30, speedMul: 0.50, pilotSpeedMul: 0.50 },
 ];
 
 const TRAVELER_TYPES = ['coffee', 'stroller', 'suitcase', 'tourist', 'phone', 'wheelchair'];
@@ -210,8 +210,14 @@ class Character {
       }
     }
 
-    // Walk cycle speed adapts naturally to character movement speed (slow wheelchairs, fast sprinters!)
-    const speedRatio = Math.max(0.38, Math.min(2.2, this.speed / 90));
+    const laneMul = this.isPilot
+      ? this.lane.pilotSpeedMul
+      : this.travelerType === 'wheelchair'
+      ? Math.max(0.74, this.lane.speedMul)
+      : this.lane.speedMul;
+
+    // Walk cycle speed adapts naturally to character movement speed (slow wheelchairs, fast top-row pilots!)
+    const speedRatio = Math.max(0.38, Math.min(2.3, (this.speed * laneMul) / 84));
     this.animTime += dt * (this.wasHit || this.hasLanyard ? 9.5 : 6.8 * speedRatio) * rushMul;
 
     // Special hit motion physics per traveler
@@ -235,7 +241,7 @@ class Character {
       this.jumpOffset = -Math.sin((this.hitTimer / 0.22) * Math.PI) * 5 * cs;
     }
 
-    this.x += this.dir * this.speed * this.lane.speedMul * rushMul * dt;
+    this.x += this.dir * this.speed * laneMul * rushMul * dt;
 
     const margin = 72 * cs;
     if ((this.dir === 1 && this.x > GAME_W + margin) || (this.dir === -1 && this.x < -margin)) {
@@ -1217,6 +1223,118 @@ class DepartSign {
   }
 }
 
+// --- Backlit "APA" Logo Lightbox Sign Above DEPART Sign (Glows Like a Light Turned On Inside When Hit!) ---
+class ApaLogoSign {
+  constructor() {
+    this.x = 111;
+    this.y = 64;
+    this.w = 48;
+    this.h = 34;
+    this.cx = this.x + this.w / 2; // 135
+    this.cy = this.y + this.h / 2; // 81
+    this.lit = false;
+    this.litAge = 0;
+    this.surgeTimer = 0;
+  }
+
+  hit() {
+    if (!this.lit) {
+      this.lit = true;
+      this.litAge = 0;
+      this.surgeTimer = 0.45;
+      return 'on';
+    }
+    // Subsequent hits give a bright power-surge gleam while staying lit!
+    this.surgeTimer = 0.35;
+    return 'surge';
+  }
+
+  update(dt) {
+    if (this.lit) {
+      this.litAge += dt;
+    }
+    if (this.surgeTimer > 0) {
+      this.surgeTimer = Math.max(0, this.surgeTimer - dt);
+    }
+  }
+
+  draw(ctx, nowSec) {
+    const px = (x, y, w, h, c) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    };
+
+    const { x, y, w, h, cx, cy } = this;
+
+    // Brief fluorescent tube ballast flicker when first switched on (0..0.24s), then steady radiant glow!
+    const flickerOn =
+      this.lit &&
+      (this.litAge > 0.24 || this.litAge < 0.06 || Math.floor(this.litAge * 32) % 2 === 0);
+
+    if (flickerOn) {
+      const hum = 0.92 + 0.08 * Math.sin(nowSec * 9.5);
+      const surge = this.surgeTimer > 0 ? (this.surgeTimer / 0.45) * 0.32 : 0;
+
+      // 1. Soft radiant outer light bloom spilling out onto the central pillar & adjacent glass
+      ctx.save();
+      const outerGlow = ctx.createRadialGradient(cx, cy, 8, cx, cy, 44);
+      outerGlow.addColorStop(0, `rgba(225, 246, 255, ${Math.min(0.85, 0.58 * hum + surge)})`);
+      outerGlow.addColorStop(0.45, `rgba(110, 192, 255, ${Math.min(0.65, 0.34 * hum + surge * 0.5)})`);
+      outerGlow.addColorStop(1, 'rgba(60, 140, 255, 0)');
+      ctx.fillStyle = outerGlow;
+      ctx.fillRect(cx - 46, cy - 42, 92, 84);
+      ctx.restore();
+    }
+
+    // 2. Brushed-metal lightbox cabinet housing
+    px(x - 1, y - 1, w + 2, h + 2, '#09101f');
+    px(x, y, w, h, flickerOn ? '#a9d8ff' : '#3a4a63');
+    px(x + 1, y + 1, w - 2, h - 2, flickerOn ? '#e8f6ff' : '#223047');
+
+    if (!flickerOn) {
+      // Unlit dark translucent acrylic panel + muted unlit APA logo
+      px(x + 2, y + 2, w - 4, h - 4, '#0f1b33');
+      px(x + 3, y + 3, w - 6, 4, '#172847');
+      ctx.save();
+      ctx.globalAlpha = 0.44;
+      drawApaLogo(ctx, cx - 13, cy - 13, 0.72);
+      ctx.restore();
+      return;
+    }
+
+    // 3. Illuminated interior fluorescent backlit acrylic panel (glowing electric blue-white diffuser!)
+    ctx.save();
+    const innerGlow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 26);
+    innerGlow.addColorStop(0, '#5ab8ff');
+    innerGlow.addColorStop(0.55, '#2678eb');
+    innerGlow.addColorStop(1, '#144ba8');
+    ctx.fillStyle = innerGlow;
+    ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+
+    // Bright internal fluorescent diffuser rim along top & bottom edges of the lightbox
+    ctx.fillStyle = 'rgba(240, 250, 255, 0.72)';
+    ctx.fillRect(x + 2, y + 2, w - 4, 2);
+    ctx.fillStyle = 'rgba(220, 242, 255, 0.48)';
+    ctx.fillRect(x + 2, y + h - 4, w - 4, 2);
+
+    // Subtle warm backlit halo behind the logo itself
+    const logoHalo = ctx.createRadialGradient(cx, cy, 1, cx, cy, 17);
+    logoHalo.addColorStop(0, 'rgba(255, 255, 255, 0.45)');
+    logoHalo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = logoHalo;
+    ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+
+    // Full-brightness glowing APA Chevron Logo
+    drawApaLogo(ctx, cx - 13, cy - 13, 0.72);
+
+    // Additive internal light bloom over the logo so the letters & chevron shine like a lit sign
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.28 + (this.surgeTimer > 0 ? 0.22 : 0) + 0.06 * Math.sin(nowSec * 9.5);
+    drawApaLogo(ctx, cx - 13, cy - 13, 0.72);
+    ctx.restore();
+  }
+}
+
 Object.assign(window.APA, {
   AIM_BOUNDS,
   LANES,
@@ -1231,5 +1349,6 @@ Object.assign(window.APA, {
   AirportTrashCan,
   TerminalWindowPane,
   DepartSign,
+  ApaLogoSign,
 });
 })();

@@ -1512,6 +1512,88 @@ class ArcadeAudio {
     this._playPenaltyBuzzer(now, 0.26);
   }
 
+  // Special celebratory exclamation sound when hitting a furthest-row +175 pilot!
+  playFarShotExclamation() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    // 1. Energetic rising arcade exclamation flourish ("WHOA-DING! YEAH!")
+    const notes = [
+      { f: 587.33, t: 0.00, d: 0.08, type: 'triangle', v: 0.30 }, // D5
+      { f: 880.00, t: 0.055, d: 0.09, type: 'triangle', v: 0.32 }, // A5
+      { f: 1174.66, t: 0.11, d: 0.12, type: 'square', v: 0.22 },   // D6
+      { f: 1479.98, t: 0.165, d: 0.22, type: 'triangle', v: 0.34 }, // F#6
+      { f: 1760.00, t: 0.22, d: 0.32, type: 'sine', v: 0.36 },     // A6 sparkle bell
+    ];
+    for (const n of notes) {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = n.type;
+      o.frequency.setValueAtTime(n.f, now + n.t);
+      o.frequency.exponentialRampToValueAtTime(n.f * 1.015, now + n.t + n.d);
+      g.gain.setValueAtTime(0.001, now + n.t);
+      g.gain.linearRampToValueAtTime(n.v, now + n.t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+      o.connect(g);
+      g.connect(this.sfxGain);
+      o.start(now + n.t);
+      o.stop(now + n.t + n.d + 0.02);
+    }
+
+    // 2. Exclamation pitch-up "WOO!" formant sweep
+    const swoop = this.ctx.createOscillator();
+    const sg = this.ctx.createGain();
+    swoop.type = 'sine';
+    swoop.frequency.setValueAtTime(520, now + 0.02);
+    swoop.frequency.exponentialRampToValueAtTime(1320, now + 0.18);
+    swoop.frequency.exponentialRampToValueAtTime(1560, now + 0.28);
+    sg.gain.setValueAtTime(0.001, now + 0.02);
+    sg.gain.linearRampToValueAtTime(0.24, now + 0.06);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
+    swoop.connect(sg);
+    sg.connect(this.sfxGain);
+    swoop.start(now + 0.02);
+    swoop.stop(now + 0.32);
+  }
+
+  // Illuminated APA lightbox sign power-on click + fluorescent hum chime!
+  playSignLightOn() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    // 1. Crisp switch/ballast click
+    const click = this.ctx.createBufferSource();
+    click.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(2800, now);
+    bp.Q.value = 2.0;
+    const cg = this.ctx.createGain();
+    cg.gain.setValueAtTime(0.24, now);
+    cg.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+    click.connect(bp);
+    bp.connect(cg);
+    cg.connect(this.sfxGain);
+    click.start(now);
+    click.stop(now + 0.04);
+
+    // 2. Warm fluorescent lamp glow-up chord
+    [440, 659.25, 880, 1318.5].forEach((freq, idx) => {
+      const t = now + 0.03 + idx * 0.03;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = idx < 2 ? 'sine' : 'triangle';
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(idx < 2 ? 0.18 : 0.14, t + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+      o.connect(g);
+      g.connect(this.sfxGain);
+      o.start(t);
+      o.stop(t + 0.40);
+    });
+  }
+
   // ==========================================================================
   // 5. VOICE ANNOUNCER (Web Speech API)
   // ==========================================================================
