@@ -1457,6 +1457,61 @@ class ArcadeAudio {
     this._playPenaltyBuzzer(now, 0.34);
   }
 
+  // Wheelchair 2nd Hit: tumbling slide-whistle + metallic chair clatter + indignant scolding "HMPH-HMPH!" + penalty buzz
+  playWheelchairSecondHit() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    // 1. Comedic cartoon tumble slide-whistle ("WHOOOA-BUMP!")
+    const sw = this.ctx.createOscillator();
+    const swg = this.ctx.createGain();
+    sw.type = 'triangle';
+    sw.frequency.setValueAtTime(1180, now);
+    sw.frequency.exponentialRampToValueAtTime(290, now + 0.24);
+    swg.gain.setValueAtTime(0.32, now);
+    swg.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    sw.connect(swg);
+    swg.connect(this.sfxGain);
+    sw.start(now);
+    sw.stop(now + 0.28);
+
+    // 2. Tipped empty wheelchair metallic floor crash
+    [0.20, 0.29].forEach((dt, idx) => {
+      const t = now + dt;
+      const cl = this.ctx.createOscillator();
+      const clg = this.ctx.createGain();
+      cl.type = 'square';
+      cl.frequency.setValueAtTime(idx === 0 ? 340 : 240, t);
+      cl.frequency.exponentialRampToValueAtTime(110, t + 0.11);
+      clg.gain.setValueAtTime(idx === 0 ? 0.24 : 0.16, t);
+      clg.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+      cl.connect(clg);
+      clg.connect(this.sfxGain);
+      cl.start(t);
+      cl.stop(t + 0.14);
+    });
+
+    // 3. Indignant scolding fist-shake chirps ("WHY I OUGHTA!")
+    [0.44, 0.60, 0.76].forEach((dt, i) => {
+      const t = now + dt;
+      const sc = this.ctx.createOscillator();
+      const scg = this.ctx.createGain();
+      sc.type = 'sawtooth';
+      const base = 520 + i * 75;
+      sc.frequency.setValueAtTime(base, t);
+      sc.frequency.exponentialRampToValueAtTime(base * 1.24, t + 0.06);
+      sc.frequency.exponentialRampToValueAtTime(base * 0.88, t + 0.11);
+      scg.gain.setValueAtTime(0.14, t);
+      scg.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      sc.connect(scg);
+      scg.connect(this.sfxGain);
+      sc.start(t);
+      sc.stop(t + 0.13);
+    });
+
+    this._playPenaltyBuzzer(now, 0.26);
+  }
+
   // ==========================================================================
   // 5. VOICE ANNOUNCER (Web Speech API)
   // ==========================================================================

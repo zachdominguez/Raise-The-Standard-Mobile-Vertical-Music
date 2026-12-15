@@ -660,7 +660,11 @@ class APARaiseTheStandardGame {
 
       if (proj.z >= lane.zMin && proj.prevZ <= lane.zMax) {
         const candidates = this.characters.filter(
-          (c) => c.laneIndex === li && c.alive && !c.hasLanyard && !c.wasHit
+          (c) =>
+            c.laneIndex === li &&
+            c.alive &&
+            !c.hasLanyard &&
+            (!c.wasHit || (c.travelerType === 'wheelchair' && c.wheelchairStage === 1 && c.hitTimer >= 1.0))
         );
 
         let bestMatch = null;
@@ -925,17 +929,53 @@ class APARaiseTheStandardGame {
   }
 
   _onTravelerAccident(traveler, hx, hy) {
-    traveler.onTravelerHit();
+    const isWheelchairSecondHit =
+      traveler.travelerType === 'wheelchair' && traveler.wheelchairStage === 1;
+
+    if (isWheelchairSecondHit) {
+      traveler.onWheelchairSecondHit();
+    } else {
+      traveler.onTravelerHit();
+    }
+
     this.travelersHit++;
     this.streak = 0;
     this.streakPips = 0;
     this.score = Math.max(0, this.score - 50);
 
     this.redFlash = 0.34;
-    this.screenShake = 0.22;
+    this.screenShake = isWheelchairSecondHit ? 0.28 : 0.22;
 
     const ts = traveler.getScale();
     this.popups.push(new FloatingPopup('-50', traveler.x, traveler.y - 54 * ts, '#ff5952', 1));
+
+    if (isWheelchairSecondHit) {
+      this.audio.playWheelchairSecondHit();
+      // Leave the tipped empty wheelchair behind on the concourse floor!
+      this.floorProps.push(
+        new FloorProp({
+          type: 'tipped_wheelchair',
+          x: traveler.x + traveler.dir * 6 * ts,
+          y: traveler.y,
+          laneIndex: traveler.laneIndex,
+          scale: ts,
+          dir: traveler.dir,
+        })
+      );
+      for (let i = 0; i < 14; i++) {
+        this.particles.push(
+          new Particle(
+            hx, hy,
+            (Math.random() - 0.5) * 105,
+            -40 - Math.random() * 65,
+            i % 2 === 0 ? '#ffd447' : '#ff5952',
+            3, 0.52
+          )
+        );
+      }
+      return;
+    }
+
     this.audio.playTravelerHit(traveler.travelerType);
 
     if (traveler.travelerType === 'coffee') {
@@ -1254,7 +1294,7 @@ class APARaiseTheStandardGame {
     const numLanes = LANES.length;
     for (let li = 0; li < numLanes; li++) {
       for (const fp of this.floorProps) {
-        if (fp.laneIndex === li) fp.draw(ctx);
+        if (fp.laneIndex === li) fp.draw(ctx, this.sprites);
       }
       for (const ch of this.characters) {
         if (ch.laneIndex === li) ch.draw(ctx, this.sprites, this.nowSec);

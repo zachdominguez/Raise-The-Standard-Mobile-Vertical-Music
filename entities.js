@@ -49,6 +49,8 @@ class Character {
     this.hasLanyard = false; // Persistent lanyard for hit pilots
     this.wasHit = false;     // Hit state for travelers
     this.hitTimer = 0;
+    this.wheelchairStage = 0; // 0 = normal, 1 = hit once, 2 = hit 2nd time (fall -> shake fist -> walk off!)
+    this.secondHitTimer = 0;
     this.hitFlash = 0;
     this.jumpOffset = 0;
     this.bubbleText = '';
@@ -127,6 +129,7 @@ class Character {
         this.speed = this.baseSpeed * 1.15;
         break;
       case 'wheelchair':
+        this.wheelchairStage = 1;
         this.bubbleText = 'OH MY!';
         this.bubbleColor = '#e6b8ff';
         this.speed = this.baseSpeed * 1.38; // Worker hurries her safely forward!
@@ -135,12 +138,52 @@ class Character {
     this.bubbleTimer = 1.65;
   }
 
+  onWheelchairSecondHit() {
+    this.wheelchairStage = 2;
+    this.secondHitTimer = 0;
+    this.turnPauseTimer = 0;
+    this.hitFlash = 0.36;
+    this.speed = 0;
+    this.bubbleText = 'WHY I OUGHTA!';
+    this.bubbleColor = '#ff5952';
+    this.bubbleTimer = 1.9;
+  }
+
   update(dt, rushMul = 1.0) {
     if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
     if (this.bubbleTimer > 0) this.bubbleTimer = Math.max(0, this.bubbleTimer - dt);
 
     if (this.wasHit || this.hasLanyard) {
       this.hitTimer += dt;
+    }
+
+    // Wheelchair 2nd-hit 3-phase sequence: Fall Out (0..0.42s) -> Shake Fist at Player (0.42..1.32s) -> Fast Walk-Off!
+    if (this.travelerType === 'wheelchair' && this.wheelchairStage === 2) {
+      this.secondHitTimer += dt;
+      const cs = this.getScale();
+
+      if (this.secondHitTimer < 0.42) {
+        // Phase A: Falls out of wheelchair with a comedic tumble hop!
+        this.animTime += dt * 10;
+        this.jumpOffset = -Math.sin((this.secondHitTimer / 0.42) * Math.PI) * 14 * cs;
+        this.x += this.dir * 26 * this.lane.speedMul * dt;
+      } else if (this.secondHitTimer < 1.32) {
+        // Phase B: Stops, faces the player, and shakes her fist angrily!
+        this.jumpOffset = 0;
+        this.animTime += dt * 11.5;
+      } else {
+        // Phase C: Quickly walks off screen together with the airport worker!
+        this.jumpOffset = 0;
+        this.speed = 195;
+        this.animTime += dt * 14.0;
+        this.x += this.dir * this.speed * this.lane.speedMul * rushMul * dt;
+      }
+
+      const margin = 72 * cs;
+      if ((this.dir === 1 && this.x > GAME_W + margin) || (this.dir === -1 && this.x < -margin)) {
+        this.alive = false;
+      }
+      return;
     }
 
     // Random traveler "wrong gate!" stop, pause, and turn-around behavior
@@ -204,12 +247,24 @@ class Character {
     const isPausedToTurn = !this.isPilot && !this.wasHit && this.turnPauseTimer > 0;
     const phase = isPausedToTurn ? 0 : Math.floor(this.animTime) % 4;
     let img;
+    let forceUnflipped = false;
     if (this.isPilot) {
       const sheet = sprites.pilots[this.variantIndex % sprites.pilots.length];
       img = this.hasLanyard ? sheet.happy[phase] : sheet.walk[phase];
     } else {
       const sheet = sprites.travelers[this.travelerType];
-      img = this.wasHit ? sheet.hit[phase] : sheet.walk[phase];
+      if (this.travelerType === 'wheelchair' && this.wheelchairStage === 2) {
+        if (this.secondHitTimer < 0.42) {
+          img = sheet.fall[phase];
+        } else if (this.secondHitTimer < 1.32) {
+          img = sheet.fist[phase];
+          forceUnflipped = true; // Faces straight forward at the player!
+        } else {
+          img = sheet.walkOff[phase];
+        }
+      } else {
+        img = this.wasHit ? sheet.hit[phase] : sheet.walk[phase];
+      }
     }
 
     const s = this.getScale();
@@ -219,8 +274,11 @@ class Character {
     const drawY = Math.round(this.y + this.jumpOffset);
 
     // Flip sprite just before resuming walk so the turn-around beat reads clearly
-    const renderDir =
-      isPausedToTurn && this.turnPauseTimer < this.turnPauseDuration * 0.35 ? -this.dir : this.dir;
+    const renderDir = forceUnflipped
+      ? 1
+      : isPausedToTurn && this.turnPauseTimer < this.turnPauseDuration * 0.35
+      ? -this.dir
+      : this.dir;
 
     ctx.save();
     ctx.translate(drawX, drawY);
@@ -382,20 +440,20 @@ class LanyardProjectile {
   }
 }
 
-// --- Persistent Floor Spill / Dropped Prop (Coffee Splash, Tumbled Clothes) ---
+// --- Persistent Floor Spill / Dropped Prop (Coffee Splash, Tumbled Clothes, Tipped Wheelchair) ---
 class FloorProp {
   constructor({ type, x, y, laneIndex, scale, dir }) {
-    this.type = type; // 'coffee_spill' | 'flying_sock'
+    this.type = type; // 'coffee_spill' | 'flying_sock' | 'tipped_wheelchair'
     this.x = x;
     this.y = y;
     this.laneIndex = laneIndex;
     this.scale = scale;
     this.dir = dir;
     this.age = 0;
-    this.maxAge = type === 'coffee_spill' ? 7.5 : 1.1;
-    this.vx = dir * (28 + Math.random() * 26);
-    this.vy = -75 - Math.random() * 35;
-    this.propY = y - 28 * scale;
+    this.maxAge = type === 'coffee_spill' ? 7.5 : type === 'tipped_wheelchair' ? 6.5 : 1.1;
+    this.vx = type === 'tipped_wheelchair' ? -dir * 18 : dir * (28 + Math.random() * 26);
+    this.vy = type === 'tipped_wheelchair' ? -44 : -75 - Math.random() * 35;
+    this.propY = type === 'tipped_wheelchair' ? y - 10 * scale : y - 28 * scale;
     this.landed = false;
     this.color = Math.random() > 0.5 ? '#ff5c8a' : '#4ecbff';
   }
@@ -417,15 +475,23 @@ class FloorProp {
     return this.age < this.maxAge;
   }
 
-  draw(ctx) {
+  draw(ctx, sprites) {
     const s = this.scale;
     const alpha = this.age > this.maxAge - 1.2 ? Math.max(0, (this.maxAge - this.age) / 1.2) : 1;
     ctx.save();
     ctx.globalAlpha = alpha;
 
-    if (this.type === 'coffee_spill') {
+    if (this.type === 'tipped_wheelchair') {
+      const chair = sprites && sprites.travelers && sprites.travelers.wheelchair && sprites.travelers.wheelchair.tippedChair;
+      if (chair) {
+        const dw = Math.round(chair.width * s);
+        const dh = Math.round(chair.height * s);
+        ctx.translate(Math.round(this.x), Math.round(this.landed ? this.y + 2 * s : this.propY + 2 * s));
+        if (this.dir === -1) ctx.scale(-1, 1);
+        ctx.drawImage(chair, -Math.round(dw / 2), -dh, dw, dh);
+      }
+    } else if (this.type === 'coffee_spill') {
       if (!this.landed) {
-        // Tumbling coffee cup mid-air + brown droplets!
         ctx.fillStyle = '#f5f7fa';
         ctx.fillRect(Math.round(this.x - 3 * s), Math.round(this.propY - 4 * s), Math.round(6 * s), Math.round(8 * s));
         ctx.fillStyle = '#228c4e';
@@ -433,14 +499,12 @@ class FloorProp {
         ctx.fillStyle = '#5c3416';
         ctx.fillRect(Math.round(this.x + 3 * s), Math.round(this.propY - 6 * s), Math.round(3 * s), Math.round(3 * s));
       } else {
-        // Wide brown coffee splash puddle on the terminal tiles + tipped cup!
         ctx.fillStyle = '#4a270f';
         ctx.fillRect(Math.round(this.x - 14 * s), Math.round(this.y - 2 * s), Math.round(28 * s), Math.round(5 * s));
         ctx.fillStyle = '#6e3b17';
         ctx.fillRect(Math.round(this.x - 10 * s), Math.round(this.y - 3 * s), Math.round(20 * s), Math.round(4 * s));
         ctx.fillStyle = '#8c5228';
         ctx.fillRect(Math.round(this.x - 5 * s), Math.round(this.y - 2 * s), Math.round(8 * s), Math.round(1 * s));
-        // Knocked-over cup next to splash
         ctx.fillStyle = '#f2f5fa';
         ctx.fillRect(Math.round(this.x + 8 * s), Math.round(this.y - 4 * s), Math.round(7 * s), Math.round(5 * s));
         ctx.fillStyle = '#228c4e';
@@ -449,7 +513,6 @@ class FloorProp {
         ctx.fillRect(Math.round(this.x + 15 * s), Math.round(this.y - 3 * s), Math.round(2 * s), Math.round(4 * s));
       }
     } else if (this.type === 'flying_sock') {
-      // Popped-out clothes item from suitcase!
       ctx.fillStyle = this.color;
       ctx.fillRect(Math.round(this.x - 3 * s), Math.round(this.propY - 3 * s), Math.round(6 * s), Math.round(4 * s));
       ctx.fillRect(Math.round(this.x), Math.round(this.propY), Math.round(4 * s), Math.round(4 * s));

@@ -1106,6 +1106,265 @@ function drawWheelchairTraveler(ctx, phase, hit) {
   ctx.restore();
 }
 
+// --- Wheelchair 2nd-Hit Sprites: Fall Out, Front-Facing Fist Shake at Player, Fast Walk-Off Together & Empty Tipped Chair ---
+function buildTippedWheelchairSprite() {
+  const { canvas, ctx } = makeCanvas(44, 34);
+  // Floor shadow
+  ctx.fillStyle = 'rgba(0, 8, 24, 0.30)';
+  ctx.fillRect(4, 29, 36, 4);
+
+  ctx.save();
+  ctx.translate(22, 23);
+  ctx.rotate(1.22); // Tipped sideways onto floor!
+  ctx.translate(-12, -16);
+  // Metallic frame & navy seat/backrest
+  px(ctx, 1, 2, 2, 18, '#8e9eb3');
+  px(ctx, 2, 6, 4, 13, '#1b3563');
+  px(ctx, 3, 16, 15, 4, '#1b3563');
+  px(ctx, 5, 11, 11, 2, '#5c6a80');
+  px(ctx, 16, 18, 2, 11, '#8e9eb3');
+  px(ctx, 17, 27, 6, 2, '#4a5568');
+  // Small caster wheel
+  px(ctx, 15, 29, 5, 5, '#14171f');
+  px(ctx, 17, 31, 2, 2, '#a8b7cc');
+  // Large spoked wheel sticking up!
+  ctx.strokeStyle = '#141821';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(8, 23, 8, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#c8d6e8';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(8, 23, 6.2, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#9aaabf';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 4;
+    ctx.beginPath();
+    ctx.moveTo(8 - Math.cos(a) * 5.8, 23 - Math.sin(a) * 5.8);
+    ctx.lineTo(8 + Math.cos(a) * 5.8, 23 + Math.sin(a) * 5.8);
+    ctx.stroke();
+  }
+  px(ctx, 7, 22, 2, 2, '#eef6ff');
+  ctx.restore();
+  return canvas;
+}
+
+function drawWheelchairFall(ctx, phase) {
+  const bob = phase % 2 === 0 ? 0 : -2;
+  ctx.fillStyle = 'rgba(0, 8, 24, 0.34)';
+  ctx.fillRect(6, 60, 46, 3);
+
+  // Startled Airport Worker (left, hands thrown up in shock!)
+  px(ctx, 9, 42, 5, 16, '#1f2633');
+  px(ctx, 15, 42, 5, 16, '#2c3547');
+  px(ctx, 8, 57, 7, 4, '#11151c');
+  px(ctx, 15, 57, 7, 4, '#11151c');
+  px(ctx, 8, 22 + bob, 14, 21, '#263010');
+  px(ctx, 9, 23 + bob, 12, 19, '#c9e823');
+  px(ctx, 10, 24 + bob, 5, 17, '#e2ff42');
+  px(ctx, 9, 34 + bob, 12, 2, '#eef6ff');
+  px(ctx, 9, 38 + bob, 12, 2, '#eef6ff');
+  // Arms thrown up in alarm!
+  px(ctx, 20, 17 + bob, 5, 10, '#2b3648');
+  px(ctx, 21, 14 + bob, 4, 4, '#c78a62');
+  px(ctx, 4, 18 + bob, 5, 9, '#2b3648');
+  px(ctx, 4, 15 + bob, 4, 4, '#c78a62');
+  // Worker head & gasp
+  px(ctx, 10, 9 + bob, 11, 12, '#3b2113');
+  px(ctx, 11, 10 + bob, 9, 10, '#c78a62');
+  px(ctx, 9, 7 + bob, 13, 4, '#1c2a45');
+  px(ctx, 13, 9 + bob, 11, 2, '#101829');
+  px(ctx, 17, 13 + bob, 2, 2, '#141720');
+  px(ctx, 16, 17 + bob, 3, 2, '#a82222');
+
+  // Older Woman tumbling forward out of wheelchair onto her feet!
+  ctx.save();
+  ctx.translate(40, 44);
+  ctx.rotate(phase % 2 === 0 ? 0.38 : 0.14);
+  ctx.translate(-40, -44);
+  // Plum skirt & legs kicking out as she lands
+  px(ctx, 33, 41, 13, 10, '#5c4b75');
+  px(ctx, 35, 50, 4, 8, '#786296');
+  px(ctx, 42, 49, 4, 8, '#786296');
+  px(ctx, 34, 57, 6, 3, '#2b2433');
+  px(ctx, 42, 56, 6, 3, '#2b2433');
+  // Lavender cardigan torso
+  px(ctx, 33, 27, 13, 15, '#592e5e');
+  px(ctx, 34, 28, 11, 13, '#b36bb8');
+  px(ctx, 35, 29, 4, 11, '#d996de');
+  // Flailing arms + handbag
+  px(ctx, 45, 22, 5, 9, '#b36bb8');
+  px(ctx, 46, 19, 4, 4, '#f2c7a8');
+  px(ctx, 29, 25, 5, 8, '#b36bb8');
+  px(ctx, 27, 29, 6, 5, '#5e3418');
+  px(ctx, 28, 30, 4, 3, '#8a4f26');
+  // Head, silver hair bun, round glasses & startled shout
+  px(ctx, 31, 17, 5, 5, '#dce3ed');
+  px(ctx, 34, 16, 10, 11, '#4a2b1c');
+  px(ctx, 35, 17, 8, 9, '#f2c7a8');
+  px(ctx, 34, 15, 10, 4, '#e6ecf5');
+  px(ctx, 39, 20, 4, 3, '#4f5d75');
+  px(ctx, 40, 21, 2, 1, '#bce8ff');
+  px(ctx, 39, 24, 3, 2, '#b02525');
+  ctx.restore();
+}
+
+function drawWheelchairFistShake(ctx, phase) {
+  // FRONT-FACING AT THE PLAYER! Woman fiercely shakes her raised fist at the camera while worker stands beside her!
+  const shakeY = phase % 2 === 0 ? -3 : 2;
+  const shakeX = phase === 1 ? -1 : phase === 3 ? 1 : 0;
+
+  ctx.fillStyle = 'rgba(0, 8, 24, 0.34)';
+  ctx.fillRect(6, 60, 46, 3);
+
+  // --- Left: Airport Worker facing player, hands up / pointing in disbelief ---
+  px(ctx, 10, 42, 5, 16, '#1f2633');
+  px(ctx, 16, 42, 5, 16, '#2c3547');
+  px(ctx, 9, 57, 6, 4, '#11151c');
+  px(ctx, 16, 57, 6, 4, '#11151c');
+  // Safety vest facing forward
+  px(ctx, 8, 22, 15, 21, '#263010');
+  px(ctx, 9, 23, 13, 19, '#c9e823');
+  px(ctx, 10, 24, 11, 17, '#e2ff42');
+  px(ctx, 9, 34, 13, 2, '#eef6ff');
+  px(ctx, 9, 38, 13, 2, '#eef6ff');
+  px(ctx, 14, 24, 3, 17, '#2b3648'); // center zipper line
+  // Worker arms (hands raised in "come on!" gesture)
+  px(ctx, 4, 20 + (phase % 2), 4, 10, '#2b3648');
+  px(ctx, 4, 17 + (phase % 2), 4, 4, '#c78a62');
+  px(ctx, 23, 22, 4, 9, '#2b3648');
+  px(ctx, 23, 19, 4, 4, '#c78a62');
+  // Worker head facing forward
+  px(ctx, 10, 10, 11, 12, '#3b2113');
+  px(ctx, 11, 11, 9, 10, '#c78a62');
+  px(ctx, 9, 7, 13, 4, '#1c2a45');
+  px(ctx, 10, 10, 11, 2, '#101829');
+  px(ctx, 12, 14, 2, 2, '#141720'); // left eye
+  px(ctx, 17, 14, 2, 2, '#141720'); // right eye
+  px(ctx, 14, 18, 3, 2, '#8f2424'); // exasperated mouth
+
+  // --- Right: Older Woman standing squarely FACING PLAYER & SHAKING HER FIST! ---
+  const wx = 31;
+  // Legs & shoes planted firmly
+  px(ctx, wx + 3, 49, 4, 9, '#786296');
+  px(ctx, wx + 9, 49, 4, 9, '#786296');
+  px(ctx, wx + 2, 57, 6, 4, '#2b2433');
+  px(ctx, wx + 8, 57, 6, 4, '#2b2433');
+  // Plum skirt
+  px(ctx, wx + 1, 39, 14, 11, '#4a3a61');
+  px(ctx, wx + 2, 40, 12, 9, '#665285');
+  // Lavender cardigan torso (facing player!)
+  px(ctx, wx + 1, 24, 14, 16, '#592e5e');
+  px(ctx, wx + 2, 25, 12, 14, '#b36bb8');
+  px(ctx, wx + 6, 25, 4, 14, '#f0e6f5'); // white blouse center
+  px(ctx, wx + 3, 26, 3, 12, '#d996de');
+  // Left hand holding brown purse down at side
+  px(ctx, wx - 2, 27, 3, 10, '#b36bb8');
+  px(ctx, wx - 3, 36, 6, 6, '#5e3418');
+  px(ctx, wx - 2, 37, 4, 4, '#8a4f26');
+  px(ctx, wx - 1, 36, 2, 1, '#ffd447');
+
+  // RAISED SHAKING FIST AT THE PLAYER! (Right arm raised high & pumping!)
+  const fx = wx + 14 + shakeX;
+  const fy = 12 + shakeY;
+  px(ctx, wx + 14, 19 + Math.round(shakeY * 0.5), 4, 11, '#b36bb8'); // raised sleeve
+  px(ctx, fx - 1, fy, 7, 7, '#4a2b1c');        // bold dark fist outline
+  px(ctx, fx, fy + 1, 5, 5, '#f2c7a8');        // clenched skin fist!
+  px(ctx, fx + 1, fy + 2, 3, 1, '#c99372');    // clenched knuckles!
+  // Cartoon motion/anger lines flashing around her shaking fist!
+  if (phase % 2 === 0) {
+    px(ctx, fx - 4, fy - 2, 2, 2, '#ff4d45');
+    px(ctx, fx + 7, fy - 1, 2, 2, '#ffd447');
+    px(ctx, fx + 2, fy - 4, 2, 2, '#ffd447');
+  } else {
+    px(ctx, fx - 3, fy + 6, 2, 2, '#ffd447');
+    px(ctx, fx + 7, fy + 5, 2, 2, '#ff4d45');
+  }
+
+  // Older Woman's Front-Facing Angry Head, Silver Hair Bun, Glasses & Scolding Mouth!
+  px(ctx, wx + 5, 7, 6, 4, '#dce3ed');         // silver bun peeking at top!
+  px(ctx, wx + 6, 8, 4, 2, '#ffffff');
+  px(ctx, wx + 2, 11, 12, 12, '#4a2b1c');
+  px(ctx, wx + 3, 12, 10, 10, '#f2c7a8');      // front face
+  px(ctx, wx + 2, 10, 12, 4, '#e6ecf5');       // silver hair frame
+  px(ctx, wx + 3, 10, 10, 2, '#ffffff');
+  // Round reading glasses (both lenses facing camera!)
+  px(ctx, wx + 3, 15, 4, 3, '#4f5d75');
+  px(ctx, wx + 4, 16, 2, 1, '#bce8ff');
+  px(ctx, wx + 9, 15, 4, 3, '#4f5d75');
+  px(ctx, wx + 10, 16, 2, 1, '#bce8ff');
+  px(ctx, wx + 7, 16, 2, 1, '#4f5d75');        // glasses bridge
+  // Furrowed angry eyebrows!
+  px(ctx, wx + 4, 14, 3, 1, '#4a2b1c');
+  px(ctx, wx + 9, 14, 3, 1, '#4a2b1c');
+  // Animated scolding open mouth!
+  px(ctx, wx + 6, 19, 4, phase % 2 === 0 ? 3 : 2, '#b02525');
+}
+
+function drawWheelchairWalkOff(ctx, phase) {
+  // BOTH quickly walking off-screen side-by-side (Woman briskly striding on her own two feet + Worker hurrying beside her!)
+  const stride = phase === 1 ? 4 : phase === 3 ? -4 : 0;
+  const bob = phase === 1 || phase === 3 ? -2 : 0;
+
+  ctx.fillStyle = 'rgba(0, 8, 24, 0.34)';
+  ctx.fillRect(6, 60, 46, 3);
+
+  // --- Left: Airport Worker hurrying along right behind/beside her ---
+  px(ctx, 9 - stride, 42 + bob, 5, 16, '#1f2633');
+  px(ctx, 15 + stride, 42 + bob, 5, 16, '#2c3547');
+  px(ctx, 9 - stride, 57, 7, 4, '#11151c');
+  px(ctx, 15 + stride, 57, 7, 4, '#11151c');
+  px(ctx, 8, 22 + bob, 14, 21, '#263010');
+  px(ctx, 9, 23 + bob, 12, 19, '#c9e823');
+  px(ctx, 10, 24 + bob, 5, 17, '#e2ff42');
+  px(ctx, 9, 34 + bob, 12, 2, '#eef6ff');
+  px(ctx, 9, 38 + bob, 12, 2, '#eef6ff');
+  // Swinging worker arm
+  px(ctx, 15 + stride, 26 + bob, 7, 5, '#2b3648');
+  px(ctx, 21 + stride, 27 + bob, 4, 4, '#c78a62');
+  // Worker head
+  px(ctx, 10, 9 + bob, 11, 12, '#3b2113');
+  px(ctx, 11, 10 + bob, 9, 10, '#c78a62');
+  px(ctx, 9, 7 + bob, 13, 4, '#1c2a45');
+  px(ctx, 13, 9 + bob, 11, 2, '#101829');
+  px(ctx, 17, 13 + bob, 2, 2, '#141720');
+
+  // --- Right: Older Woman briskly power-walking on her own two feet! ---
+  const wx = 32;
+  // Fast swinging legs & shoes!
+  px(ctx, wx + 2 - stride, 47 + bob, 4, 11, '#786296');
+  px(ctx, wx + 8 + stride, 47 + bob, 4, 11, '#5c4b75');
+  px(ctx, wx + 2 - stride, 57, 6, 4, '#2b2433');
+  px(ctx, wx + 8 + stride, 57, 6, 4, '#2b2433');
+  // Plum skirt
+  px(ctx, wx + 1, 38 + bob, 12, 10, '#5c4b75');
+  px(ctx, wx + 2, 39 + bob, 10, 8, '#786296');
+  // Lavender cardigan torso (leaning slightly forward in determined stomp!)
+  px(ctx, wx + 1, 24 + bob, 12, 15, '#592e5e');
+  px(ctx, wx + 2, 25 + bob, 10, 13, '#b36bb8');
+  px(ctx, wx + 3, 26 + bob, 4, 11, '#d996de');
+  // Swinging arm gripping her brown handbag
+  px(ctx, wx + 7 + stride, 28 + bob, 6, 4, '#b36bb8');
+  px(ctx, wx + 12 + stride, 29 + bob, 3, 3, '#f2c7a8');
+  px(ctx, wx + 12 + stride, 32 + bob, 6, 5, '#5e3418');
+  px(ctx, wx + 13 + stride, 33 + bob, 4, 3, '#8a4f26');
+  px(ctx, wx + 14 + stride, 32 + bob, 2, 1, '#ffd447');
+  // Head, silver hair bun, glasses & indignant scowl
+  px(ctx, wx - 1, 13 + bob, 5, 5, '#dce3ed');
+  px(ctx, wx, 14 + bob, 3, 3, '#ffffff');
+  px(ctx, wx + 2, 12 + bob, 10, 11, '#4a2b1c');
+  px(ctx, wx + 3, 13 + bob, 8, 9, '#f2c7a8');
+  px(ctx, wx + 2, 11 + bob, 10, 4, '#e6ecf5');
+  px(ctx, wx + 3, 11 + bob, 8, 2, '#ffffff');
+  px(ctx, wx + 7, 16 + bob, 4, 3, '#4f5d75');
+  px(ctx, wx + 8, 17 + bob, 2, 1, '#bce8ff');
+  px(ctx, wx + 7, 15 + bob, 4, 1, '#4a2b1c'); // angry brow
+  px(ctx, wx + 8, 20 + bob, 3, 1, '#b02525'); // firm scowl
+}
+
 function buildTravelerSprites() {
   const defs = [
     { type: 'coffee',     w: 44, h: 64, draw: drawCoffeeTraveler },
@@ -1130,6 +1389,29 @@ function buildTravelerSprites() {
     }
     map[def.type] = { walk, hit, w: def.w, h: def.h };
   }
+
+  // Attach wheelchair 2nd-hit comedic sprites (fall out -> shake fist at player -> fast walk-off!)
+  const fall = [];
+  const fist = [];
+  const walkOff = [];
+  for (let p = 0; p < 4; p++) {
+    const f = makeCanvas(58, 64);
+    drawWheelchairFall(f.ctx, p);
+    fall.push(f.canvas);
+
+    const s = makeCanvas(58, 64);
+    drawWheelchairFistShake(s.ctx, p);
+    fist.push(s.canvas);
+
+    const wo = makeCanvas(58, 64);
+    drawWheelchairWalkOff(wo.ctx, p);
+    walkOff.push(wo.canvas);
+  }
+  map.wheelchair.fall = fall;
+  map.wheelchair.fist = fist;
+  map.wheelchair.walkOff = walkOff;
+  map.wheelchair.tippedChair = buildTippedWheelchairSprite();
+
   return map;
 }
 
