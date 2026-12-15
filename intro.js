@@ -314,7 +314,7 @@ class ExplainerVideo {
         label: '+175 !',
         color: '#3dff7c',
         x: 68,
-        y: 216,
+        y: 212,
         dir: 1,
         speed: 52,
         scale: 0.64,
@@ -332,7 +332,7 @@ class ExplainerVideo {
         label: '+125',
         color: '#ffe552',
         x: 202,
-        y: 288,
+        y: 280,
         dir: -1,
         speed: 46,
         scale: 0.80,
@@ -350,7 +350,7 @@ class ExplainerVideo {
         label: '+100',
         color: '#a8f0ff',
         x: 82,
-        y: 368,
+        y: 356,
         dir: 1,
         speed: 44,
         scale: 0.98,
@@ -368,7 +368,7 @@ class ExplainerVideo {
         label: '+50',
         color: '#80f4ff',
         x: 190,
-        y: 458,
+        y: 438,
         dir: -1,
         speed: 34,
         scale: 1.18,
@@ -1108,7 +1108,7 @@ class ExplainerVideo {
         align: 'center',
       });
 
-      drawPixelText(ctx, '+500 BONUS!', GAME_W / 2, boxY + 34, {
+      drawPixelText(ctx, '+250 BONUS!', GAME_W / 2, boxY + 34, {
         scale: 2,
         color: '#3dff7c',
         outline: '#070f24',

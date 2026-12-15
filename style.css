@@ -382,17 +382,37 @@ button:focus-visible {
   padding-top: 2px;
 }
 
-/* --- Explainer Back Arrow & Next / Start Controls (Raised Bottom Thumb Reach) --- */
+/* --- Explainer Back Arrow, White "HOW TO PLAY" Label & Next Arrow / Start Game Controls --- */
 .explainer-overlay {
   position: absolute;
   left: 11%;
   right: 11%;
-  bottom: 6%;
+  bottom: 5.2%;
   z-index: 7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.explainer-footer-label {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  color: #ffffff;
+  text-align: center;
+  text-shadow: 0 2px 0 #040914, 0 0 8px rgba(4, 9, 20, 0.85);
+  pointer-events: none;
+}
+
+.explainer-btn-row {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 14px;
 }
 
 .back-video-btn {
@@ -406,7 +426,7 @@ button:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #e4f0ff;
+  color: #ffffff;
   background: linear-gradient(180deg, #1d4da3 0%, #102d66 100%);
   border: 1.5px solid #5994ff;
   border-radius: 8px;
@@ -433,11 +453,14 @@ button:focus-visible {
   width: 100%;
   max-width: 210px;
   min-height: 48px;
-  padding: 8px 18px;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-family: inherit;
   font-size: 14px;
   font-weight: 900;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   color: #fff8c4;
   background: linear-gradient(180deg, #e8352b 0%, #a81710 100%);
   border: 1.5px solid #ffd447;
@@ -445,6 +468,39 @@ button:focus-visible {
   box-shadow: 0 2px 0 #4d0805;
   cursor: pointer;
   transition: transform 0.08s ease, filter 0.12s ease;
+}
+
+.skip-video-btn .next-arrow-icon {
+  display: none;
+  width: 22px;
+  height: 22px;
+}
+
+.skip-video-btn .start-game-label {
+  display: inline;
+}
+
+/* Blue square button with white right arrow on "Tap the Pilots!" and "Avoid Travelers!" screens */
+.skip-video-btn.is-arrow-next {
+  flex: 0 0 48px;
+  width: 48px;
+  max-width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  color: #ffffff;
+  background: linear-gradient(180deg, #1d4da3 0%, #102d66 100%);
+  border: 1.5px solid #5994ff;
+  box-shadow: 0 2px 0 #081736;
+}
+
+.skip-video-btn.is-arrow-next .next-arrow-icon {
+  display: block;
+}
+
+.skip-video-btn.is-arrow-next .start-game-label {
+  display: none;
 }
 
 .skip-video-btn:active,

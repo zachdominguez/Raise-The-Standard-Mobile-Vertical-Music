@@ -444,11 +444,17 @@ class APARaiseTheStandardGame {
 
   _syncExplainerButton() {
     const btn = document.getElementById('btnSkipExplainer');
-    if (!btn) return;
-    const isStart = this.state === 'EXPLAINER' && this.explainer.slideIndex === 3;
-    const nextLabel = isStart ? 'START' : 'NEXT';
-    if (btn.textContent !== nextLabel) {
-      btn.textContent = nextLabel;
+    const footerLabel = document.getElementById('explainerFooterLabel');
+    const slide = this.explainer.slideIndex;
+    const isStart = this.state === 'EXPLAINER' && slide === 3;
+
+    if (btn) {
+      btn.classList.toggle('is-arrow-next', !isStart);
+      btn.setAttribute('aria-label', isStart ? 'Start Game' : 'Next How To Play Screen');
+    }
+    if (footerLabel) {
+      const showFooter = this.state === 'EXPLAINER' && (slide === 1 || slide === 2);
+      footerLabel.classList.toggle('hidden', !showFooter);
     }
   }
 
@@ -660,8 +666,8 @@ class APARaiseTheStandardGame {
 
     let laneIndex;
     if (isPilot) {
-      // Spawn fewer pilots near the bottom of the screen (Lanes 3 & 4) and favor upper/mid rows (Lanes 0..2)!
-      const pilotLaneWeights = [1.0, 1.0, 0.9, 0.28, 0.14];
+      // Favor upper/mid rows (Lanes 0..2) with slightly more pilots along the bottom rows (Lanes 3 & 4)
+      const pilotLaneWeights = [1.0, 1.0, 0.9, 0.42, 0.30];
       const weighted = laneCounts.map((cnt, i) => pilotLaneWeights[i] / (1 + cnt * 0.85));
       const totalW = weighted.reduce((sum, w) => sum + w, 0);
       let r = Math.random() * totalW;
@@ -1054,16 +1060,16 @@ class APARaiseTheStandardGame {
       this.audio.playPilotHit(this.streak);
     }
 
-    // 7-IN-A-ROW "RAISE THE STANDARD!" STREAK BONUS (+500!)
+    // 7-IN-A-ROW "RAISE THE STANDARD!" STREAK BONUS (+250!)
     if (this.streakPips >= STREAK_TARGET) {
       this.rtsBonuses++;
-      this.score += 500;
+      this.score += 250;
       this.rtsBannerTimer = 2.05;
       this.goldFlash = 0.28;
       this.screenShake = 0.16;
 
       this.popups.push(
-        new FloatingPopup('+500 BONUS!', pilot.x, pilot.y - 72 * pilot.getScale(), '#3dff7c', 2)
+        new FloatingPopup('+250 BONUS!', pilot.x, pilot.y - 72 * pilot.getScale(), '#3dff7c', 2)
       );
 
       for (let i = 0; i < 24; i++) {
@@ -1679,7 +1685,7 @@ class APARaiseTheStandardGame {
       ctx.restore();
     }
 
-    // 2. 7-IN-A-ROW "RAISE THE STANDARD!" CELEBRATION BANNER (+500 BONUS!)
+    // 2. 7-IN-A-ROW "RAISE THE STANDARD!" CELEBRATION BANNER (+250 BONUS!)
     if (this.rtsBannerTimer > 0) {
       const t = this.nowSec;
       const flash = Math.floor(t * 14) % 2 === 0;
@@ -1699,7 +1705,7 @@ class APARaiseTheStandardGame {
         outline: '#0a1430',
         align: 'center',
       });
-      drawPixelText(ctx, '+500 BONUS!', GAME_W / 2, y + 31, {
+      drawPixelText(ctx, '+250 BONUS!', GAME_W / 2, y + 31, {
         scale: 2,
         color: '#3dff7c',
         outline: '#0a1430',
@@ -1854,7 +1860,7 @@ class APARaiseTheStandardGame {
     const rows = [
       { label: 'PILOTS',       val: `${this.pilotsHit} (+${this.pilotPoints})`, col: '#6eff8e' },
       { label: 'TRAVELERS',    val: `${this.travelersHit} (-${this.travelersHit * 50})`, col: this.travelersHit > 0 ? '#ff6961' : '#8ab8ff' },
-      { label: 'STREAK BONUS', val: `${this.rtsBonuses} (+${this.rtsBonuses * 500})`, col: '#ffd447' },
+      { label: 'STREAK BONUS', val: `${this.rtsBonuses} (+${this.rtsBonuses * 250})`, col: '#ffd447' },
       { label: 'ACCURACY',     val: `${acc}%  MAX ${this.bestStreak}`, col: '#78d4ff' },
     ];
 
