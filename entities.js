@@ -151,7 +151,7 @@ class Character {
         if (this.turnPauseTimer <= 0) {
           this.turnPauseTimer = 0;
           this.dir *= -1;
-          this.speed = this.baseSpeed * (0.95 + Math.random() * 0.28);
+          this.speed = this.baseSpeed;
         }
         return;
       } else if (
@@ -168,8 +168,8 @@ class Character {
     }
 
     // Walk cycle speed adapts naturally to character movement speed (slow wheelchairs, fast sprinters!)
-    const speedRatio = Math.max(0.42, Math.min(1.8, this.speed / 48));
-    this.animTime += dt * (this.wasHit || this.hasLanyard ? 9.5 : 6.4 * speedRatio) * rushMul;
+    const speedRatio = Math.max(0.38, Math.min(2.2, this.speed / 90));
+    this.animTime += dt * (this.wasHit || this.hasLanyard ? 9.5 : 6.8 * speedRatio) * rushMul;
 
     // Special hit motion physics per traveler
     const cs = this.getScale();
