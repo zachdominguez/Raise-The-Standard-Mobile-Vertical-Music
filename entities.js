@@ -15,10 +15,10 @@ const AIM_BOUNDS = {
 };
 
 const LANES = [
-  // Lane 0: Very top row along bottom of windows (+175 FAR! — fastest pilots!)
-  { index: 0, yBase: 216, scale: 0.64, zCenter: 0.92, zMin: 0.84, zMax: 1.00, speedMul: 0.74, pilotSpeedMul: 1.28 },
+  // Lane 0: Very top row along bottom of windows (+175 ! — fastest pilots, tuned slightly)
+  { index: 0, yBase: 216, scale: 0.64, zCenter: 0.92, zMin: 0.84, zMax: 1.00, speedMul: 0.74, pilotSpeedMul: 1.08 },
   // Lane 1: Upper-Mid walkway (+125)
-  { index: 1, yBase: 282, scale: 0.82, zCenter: 0.76, zMin: 0.68, zMax: 0.84, speedMul: 0.78, pilotSpeedMul: 0.98 },
+  { index: 1, yBase: 282, scale: 0.82, zCenter: 0.76, zMin: 0.68, zMax: 0.84, speedMul: 0.78, pilotSpeedMul: 0.92 },
   // Lane 2: Center concourse (+100)
   { index: 2, yBase: 356, scale: 1.00, zCenter: 0.58, zMin: 0.50, zMax: 0.66, speedMul: 0.80, pilotSpeedMul: 0.84 },
   // Lane 3: Lower-Mid concourse (+50 — slower near bottom)

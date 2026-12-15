@@ -10,7 +10,7 @@
   <title>Raise the Standard: Lanyard Launch</title>
   <meta name="description" content="Play Raise the Standard: Lanyard Launch — a full-screen vertical 1-hand retro arcade game." />
   <link rel="preload" as="image" href="menu_pilot.png?v=1" />
-  <link rel="stylesheet" href="style.css?v=11" />
+  <link rel="stylesheet" href="style.css?v=12" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='10,0 100,49 9,100 75.5,49' fill='%23ec1c24'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -41,9 +41,15 @@
             <div class="menu-meta-row" id="menuHiScore" aria-live="polite"></div>
           </div>
 
-          <!-- Animated Explainer Skip / Start Control -->
+          <!-- Animated Explainer Back Arrow & Next / Start Controls -->
           <div class="explainer-overlay hidden" id="explainerOverlay" role="region" aria-label="How To Play Controls">
-            <button id="btnSkipExplainer" class="skip-video-btn" type="button">SKIP</button>
+            <button id="btnBackExplainer" class="back-video-btn" type="button" aria-label="Previous How To Play Screen">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                <path d="M15 5l-7 7 7 7" />
+                <path d="M8 12h11" />
+              </svg>
+            </button>
+            <button id="btnSkipExplainer" class="skip-video-btn" type="button">NEXT</button>
           </div>
 
           <!-- Vertical Results Action Overlay (Below Top 5 Scores) -->
@@ -58,8 +64,8 @@
 
   <script src="sprites.js?v=15"></script>
   <script src="audio.js?v=11"></script>
-  <script src="entities.js?v=14"></script>
-  <script src="intro.js?v=34"></script>
-  <script src="game.js?v=25"></script>
+  <script src="entities.js?v=15"></script>
+  <script src="intro.js?v=35"></script>
+  <script src="game.js?v=26"></script>
 </body>
 </html>

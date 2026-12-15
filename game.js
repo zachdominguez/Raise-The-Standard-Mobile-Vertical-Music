@@ -379,9 +379,10 @@ class APARaiseTheStandardGame {
       });
     }
 
-    // Start Menu, Explainer Skip & Results Overlay Buttons
+    // Start Menu, Explainer Back/Next & Results Overlay Buttons
     const btnStartGame = document.getElementById('btnStartGame');
     const btnHowToPlay = document.getElementById('btnHowToPlay');
+    const btnBackExplainer = document.getElementById('btnBackExplainer');
     const btnSkipExplainer = document.getElementById('btnSkipExplainer');
     const btnPlayAgain = document.getElementById('btnPlayAgain');
     const btnMainMenu = document.getElementById('btnMainMenu');
@@ -396,6 +397,20 @@ class APARaiseTheStandardGame {
       btnHowToPlay.addEventListener('click', (e) => {
         e.stopPropagation();
         this.startExplainer();
+      });
+    }
+    if (btnBackExplainer) {
+      btnBackExplainer.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.audio.unlock();
+        if (this.state !== 'EXPLAINER') return;
+        const exitToMenu = this.explainer.previousSlide();
+        if (exitToMenu) {
+          this.returnToMenu();
+        } else {
+          this._syncExplainerButton();
+          this.audio.playStartCoin();
+        }
       });
     }
     if (btnSkipExplainer) {
@@ -431,7 +446,7 @@ class APARaiseTheStandardGame {
     const btn = document.getElementById('btnSkipExplainer');
     if (!btn) return;
     const isStart = this.state === 'EXPLAINER' && this.explainer.slideIndex === 3;
-    const nextLabel = isStart ? 'START' : 'SKIP';
+    const nextLabel = isStart ? 'START' : 'NEXT';
     if (btn.textContent !== nextLabel) {
       btn.textContent = nextLabel;
     }
@@ -629,24 +644,44 @@ class APARaiseTheStandardGame {
 
   _spawnCharacter() {
     this.spawnCount++;
-    // Prefer least-crowded lanes so travelers & pilots spread evenly across all 5 rows (window edge to foreground)
+    const dir = Math.random() > 0.5 ? 1 : -1;
+
+    // Keep at least 3 unhit pilots active across the concourse while filling rows with varied travelers!
+    const currentPilots = this.characters.filter((c) => c.isPilot && !c.hasLanyard).length;
+    const isPilot = currentPilots < 3 ? true : Math.random() < 0.36;
+
+    // Count active occupants per lane
     const laneCounts = LANES.map(() => 0);
     for (const c of this.characters) {
       if (c.alive && c.laneIndex >= 0 && c.laneIndex < laneCounts.length) {
         laneCounts[c.laneIndex]++;
       }
     }
-    const minCount = Math.min(...laneCounts);
-    const openLanes = [];
-    for (let i = 0; i < laneCounts.length; i++) {
-      if (laneCounts[i] <= minCount) openLanes.push(i);
-    }
-    const laneIndex = openLanes[Math.floor(Math.random() * openLanes.length)];
-    const dir = Math.random() > 0.5 ? 1 : -1;
 
-    // Keep at least 3 unhit pilots active across the 5 rows while filling rows with varied travelers!
-    const currentPilots = this.characters.filter((c) => c.isPilot && !c.hasLanyard).length;
-    const isPilot = currentPilots < 3 ? true : Math.random() < 0.36;
+    let laneIndex;
+    if (isPilot) {
+      // Spawn fewer pilots near the bottom of the screen (Lanes 3 & 4) and favor upper/mid rows (Lanes 0..2)!
+      const pilotLaneWeights = [1.0, 1.0, 0.9, 0.28, 0.14];
+      const weighted = laneCounts.map((cnt, i) => pilotLaneWeights[i] / (1 + cnt * 0.85));
+      const totalW = weighted.reduce((sum, w) => sum + w, 0);
+      let r = Math.random() * totalW;
+      laneIndex = 0;
+      for (let i = 0; i < weighted.length; i++) {
+        r -= weighted[i];
+        if (r <= 0) {
+          laneIndex = i;
+          break;
+        }
+      }
+    } else {
+      // Spread travelers evenly across all 5 rows (window edge to foreground)
+      const minCount = Math.min(...laneCounts);
+      const openLanes = [];
+      for (let i = 0; i < laneCounts.length; i++) {
+        if (laneCounts[i] <= minCount) openLanes.push(i);
+      }
+      laneIndex = openLanes[Math.floor(Math.random() * openLanes.length)];
+    }
 
     let speed;
     const REGULAR_TRAVELERS = ['stroller', 'coffee', 'suitcase', 'phone', 'tourist'];
@@ -993,7 +1028,7 @@ class APARaiseTheStandardGame {
       popColor = '#ffe552';
     } else if (isTopFarPilot) {
       pts = 175;
-      popLabel = '+175 FAR!';
+      popLabel = '+175 !';
       popColor = '#3dff7c';
       popScale = 2;
     }

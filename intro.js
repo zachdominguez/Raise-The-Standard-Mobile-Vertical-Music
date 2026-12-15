@@ -311,15 +311,15 @@ class ExplainerVideo {
       {
         id: 0,
         range: 'top',
-        label: '+175 FAR!',
+        label: '+175 !',
         color: '#3dff7c',
         x: 68,
         y: 216,
         dir: 1,
-        speed: 62,
+        speed: 52,
         scale: 0.64,
         pilotIdx: 3,
-        walkRate: 11,
+        walkRate: 9,
         shrink: 0.66,
         loft: 36,
         hit: false,
@@ -334,7 +334,7 @@ class ExplainerVideo {
         x: 202,
         y: 288,
         dir: -1,
-        speed: 50,
+        speed: 46,
         scale: 0.80,
         pilotIdx: 2,
         walkRate: 9,
@@ -388,10 +388,10 @@ class ExplainerVideo {
 
   _resetScene2() {
     this.s2Travelers = [
-      // Back row
-      { id: 0, key: 'stroller',   x: 54,  y: 306, s: 0.86, bubble: 'WAHHH!',     bubbleColor: '#0d6eb8', shrink: 0.48, loft: 24 },
-      { id: 1, key: 'tourist',    x: 135, y: 306, s: 0.86, bubble: 'MY CAMERA!', bubbleColor: '#c91e1e', shrink: 0.48, loft: 24 },
-      { id: 2, key: 'wheelchair', x: 214, y: 306, s: 0.86, bubble: 'WATCH IT!',  bubbleColor: '#c91e1e', shrink: 0.48, loft: 24 },
+      // Back row (enlarged top 3 travelers!)
+      { id: 0, key: 'stroller',   x: 48,  y: 306, s: 1.06, bubble: 'WAHHH!',     bubbleColor: '#0d6eb8', shrink: 0.44, loft: 22 },
+      { id: 1, key: 'tourist',    x: 135, y: 306, s: 1.06, bubble: 'MY CAMERA!', bubbleColor: '#c91e1e', shrink: 0.44, loft: 22 },
+      { id: 2, key: 'wheelchair', x: 218, y: 306, s: 1.06, bubble: 'WATCH IT!',  bubbleColor: '#c91e1e', shrink: 0.44, loft: 22 },
       // Front row
       { id: 3, key: 'suitcase',   x: 52,  y: 424, s: 1.12, bubble: 'MY BAG!',    bubbleColor: '#c91e1e', shrink: 0.34, loft: 16 },
       { id: 4, key: 'coffee',     x: 135, y: 424, s: 1.12, bubble: 'MY COFFEE!', bubbleColor: '#c91e1e', shrink: 0.34, loft: 16 },
@@ -411,9 +411,19 @@ class ExplainerVideo {
     this._resetScene2();
   }
 
+  _clearSlideFired(idx) {
+    const prefix = `s${idx}_`;
+    for (const key of Array.from(this.fired)) {
+      if (key.startsWith(prefix)) {
+        this.fired.delete(key);
+      }
+    }
+  }
+
   _goToSlide(idx) {
     this.slideIndex = idx;
     this.slideTime = 0;
+    this._clearSlideFired(idx);
     if (idx === 1) {
       this._resetScene1();
     } else if (idx === 2) {
@@ -429,6 +439,18 @@ class ExplainerVideo {
       this._goToSlide(this.slideIndex + 1);
       return false;
     }
+    return true;
+  }
+
+  previousSlide() {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+    if (this.slideIndex > 1) {
+      this._goToSlide(this.slideIndex - 1);
+      return false;
+    }
+    // From Slide 0 or Slide 1, return cleanly to Main Menu
     return true;
   }
 
@@ -831,18 +853,17 @@ class ExplainerVideo {
     return { dw, dh };
   }
 
-  // SLIDE 1: Interactive "TAP THE PILOTS!" — Tap all 4 Pilots (+50/+100/+125/+150) to Advance!
+  // SLIDE 1: Interactive "TAP THE PILOTS!" — Tap all 4 Pilots (+50/+100/+125/+175) to Advance!
   _drawScene1Pilots(ctx, st) {
     const total = this.s1Pilots.length;
     const remaining = total - this.s1HitCount;
     const subText =
       remaining === 0
-        ? `GREAT! ALL ${total} TAPPED!`
+        ? null
         : remaining === total
         ? `TAP ALL ${total} TO CONTINUE`
         : `${remaining} PILOT${remaining > 1 ? 'S' : ''} LEFT!`;
-    const subCol = remaining === 0 ? '#6eff8e' : '#b8deff';
-    this._drawUpperHeading(ctx, 'TAP THE PILOTS!', subText, '#ffd447', subCol, {
+    this._drawUpperHeading(ctx, 'TAP THE PILOTS!', subText, '#ffd447', '#b8deff', {
       titleY: 102,
       titleScale: 3,
       subY: 132,
