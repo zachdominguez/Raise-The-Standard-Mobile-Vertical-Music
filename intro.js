@@ -315,36 +315,157 @@ class ExplainerVideo {
   constructor(sprites, audio) {
     this.sprites = sprites;
     this.audio = audio;
-    this.s0End = 1.1;      // Centered "HOW TO PLAY" intro card
-    this.s1End = 4.9;      // Slide 1: 3 pilots across Close / Mid / Far lanes
-    this.s2End = 6.75;     // Slide 2: Avoid travelers (2 rows of 3, coffee hit)
-    this.duration = 10.15; // Slide 3: 7-pilot rapid streak wave + Raise the Standard!
-    this.time = 0;
+    this.s0Dur = 1.1;   // Centered "HOW TO PLAY" intro card
+    this.s2Dur = 2.05;  // Slide 2: Avoid travelers (2 rows of 3, coffee hit)
+    this.s3Dur = 3.4;   // Slide 3: 7-pilot rapid streak wave + Raise the Standard!
+    this.slideIndex = 0;
+    this.slideTime = 0;
     this.fired = new Set();
+    this.s1Pilots = [];
+    this.s1Throws = [];
+    this.s1HitCount = 0;
+    this.s1CompleteTimer = 0;
+    this._resetScene1();
+  }
+
+  _resetScene1() {
+    this.s1Pilots = [
+      {
+        id: 0,
+        label: '+125 FAR!',
+        color: '#ffe552',
+        x: 78,
+        y: 226,
+        dir: 1,
+        speed: 44,
+        scale: 0.72,
+        pilotIdx: 2,
+        walkRate: 8,
+        shrink: 0.62,
+        loft: 34,
+        hit: false,
+        pendingHit: false,
+        hitAge: 0,
+      },
+      {
+        id: 1,
+        label: '+100',
+        color: '#6eff8e',
+        x: 192,
+        y: 334,
+        dir: -1,
+        speed: 52,
+        scale: 0.96,
+        pilotIdx: 1,
+        walkRate: 10,
+        shrink: 0.44,
+        loft: 22,
+        hit: false,
+        pendingHit: false,
+        hitAge: 0,
+      },
+      {
+        id: 2,
+        label: '+50',
+        color: '#80f4ff',
+        x: 86,
+        y: 448,
+        dir: 1,
+        speed: 58,
+        scale: 1.20,
+        pilotIdx: 0,
+        walkRate: 12,
+        shrink: 0.24,
+        loft: 12,
+        hit: false,
+        pendingHit: false,
+        hitAge: 0,
+      },
+    ];
+    this.s1Throws = [];
+    this.s1HitCount = 0;
+    this.s1CompleteTimer = 0;
   }
 
   reset() {
-    this.time = 0;
+    this.slideIndex = 0;
+    this.slideTime = 0;
     this.fired.clear();
+    this._resetScene1();
+  }
+
+  _goToSlide(idx) {
+    this.slideIndex = idx;
+    this.slideTime = 0;
+    if (idx === 1) {
+      this._resetScene1();
+    }
   }
 
   advanceSlide() {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try { window.speechSynthesis.cancel(); } catch (_) {}
     }
-    if (this.time < this.s0End) {
-      this.time = this.s0End;
-      return false;
-    }
-    if (this.time < this.s1End) {
-      this.time = this.s1End;
-      return false;
-    }
-    if (this.time < this.s2End) {
-      this.time = this.s2End;
+    if (this.slideIndex < 3) {
+      this._goToSlide(this.slideIndex + 1);
       return false;
     }
     return true;
+  }
+
+  handleTap(tx, ty) {
+    if (this.slideIndex !== 1) return false;
+    if (this.s1HitCount >= this.s1Pilots.length) return false;
+
+    // Find matching unhit pilot (check front-to-back so closer pilots take priority)
+    let matched = null;
+    let bestDist = Infinity;
+    for (let i = this.s1Pilots.length - 1; i >= 0; i--) {
+      const p = this.s1Pilots[i];
+      if (p.hit || p.pendingHit) continue;
+      const hitHalfW = Math.max(28, 26 * p.scale);
+      const topY = p.y - 68 * p.scale - 14;
+      const botY = p.y + 16;
+      const dx = Math.abs(tx - p.x);
+      if (dx <= hitHalfW && ty >= topY && ty <= botY) {
+        const chestY = p.y - 34 * p.scale;
+        const dist = Math.hypot(tx - p.x, ty - chestY);
+        if (dist < bestDist) {
+          bestDist = dist;
+          matched = p;
+        }
+      }
+    }
+
+    if (matched) {
+      matched.pendingHit = true;
+      this.s1Throws.push({
+        startX: tx,
+        targetX: matched.x,
+        targetY: Math.round(matched.y - 35 * matched.scale),
+        pilot: matched,
+        age: 0,
+        dur: 0.18,
+        shrink: matched.shrink,
+        loft: matched.loft,
+        done: false,
+      });
+    } else {
+      this.s1Throws.push({
+        startX: tx,
+        targetX: tx,
+        targetY: Math.max(96, Math.min(490, ty)),
+        pilot: null,
+        age: 0,
+        dur: 0.22,
+        shrink: 0.42,
+        loft: 18,
+        done: false,
+      });
+    }
+
+    this.audio.playThrow();
+    return Boolean(matched);
   }
 
   _once(key, fn) {
@@ -355,18 +476,23 @@ class ExplainerVideo {
   }
 
   update(dt) {
-    this.time += dt;
+    this.slideTime += dt;
 
-    if (this.time >= 0.05 && this.time < this.s0End) {
-      this._once('s0_chime', () => {
-        this.audio.playPAChime(false);
-      });
+    if (this.slideIndex === 0) {
+      if (this.slideTime >= 0.05) {
+        this._once('s0_chime', () => {
+          this.audio.playPAChime(false);
+        });
+      }
+      if (this.slideTime >= this.s0Dur) {
+        this._goToSlide(1);
+      }
+      return false;
     }
 
-    if (this.time >= this.s0End && this.time < this.s1End) {
-      const st1 = this.time - this.s0End;
+    if (this.slideIndex === 1) {
       this._once('s1_voice_open', () => {
-        this.audio.speak('Throw lanyards on passing pilots.', {
+        this.audio.speak('Tap the passing pilots!', {
           rate: 1.22,
           pitch: 1.06,
           priority: true,
@@ -377,18 +503,56 @@ class ExplainerVideo {
           priority: false,
         });
       });
-      if (st1 >= 0.44) this._once('s1_throw_close', () => this.audio.playThrow());
-      if (st1 >= 0.68) this._once('s1_hit_close', () => this.audio.playPilotHit(1));
 
-      if (st1 >= 1.22) this._once('s1_throw_mid', () => this.audio.playThrow());
-      if (st1 >= 1.48) this._once('s1_hit_mid', () => this.audio.playPilotHit(2));
+      // Patrol unhit pilots smoothly back and forth across the concourse
+      for (const p of this.s1Pilots) {
+        if (p.hit) {
+          p.hitAge += dt;
+        } else {
+          p.x += p.dir * p.speed * dt;
+          if (p.x > 224) {
+            p.x = 224;
+            p.dir = -1;
+          } else if (p.x < 46) {
+            p.x = 46;
+            p.dir = 1;
+          }
+        }
+      }
 
-      if (st1 >= 2.02) this._once('s1_throw_far', () => this.audio.playThrow());
-      if (st1 >= 2.32) this._once('s1_hit_far', () => this.audio.playPilotHit(3));
+      // Advance flying demo lanyards
+      for (const thr of this.s1Throws) {
+        thr.age += dt;
+        if (thr.pilot && !thr.pilot.hit) {
+          thr.targetX = thr.pilot.x;
+        }
+        if (thr.age >= thr.dur && !thr.done) {
+          thr.done = true;
+          if (thr.pilot && !thr.pilot.hit) {
+            thr.pilot.hit = true;
+            thr.pilot.pendingHit = false;
+            thr.pilot.hitAge = 0;
+            this.s1HitCount++;
+            this.audio.playPilotHit(this.s1HitCount);
+          } else if (!thr.pilot) {
+            this.audio.playMiss();
+          }
+        }
+      }
+      this.s1Throws = this.s1Throws.filter((thr) => !thr.done);
+
+      // Automatically advance to Slide 2 once all 3 pilots have been tapped!
+      if (this.s1HitCount >= this.s1Pilots.length) {
+        this.s1CompleteTimer += dt;
+        if (this.s1CompleteTimer >= 0.75) {
+          this._goToSlide(2);
+        }
+      }
+      return false;
     }
 
-    if (this.time >= this.s1End && this.time < this.s2End) {
-      const st2 = this.time - this.s1End;
+    if (this.slideIndex === 2) {
+      const st2 = this.slideTime;
       this._once('s2_voice', () => {
         this.audio.speak('Avoid hitting travelers!', {
           rate: 1.24,
@@ -398,10 +562,14 @@ class ExplainerVideo {
       });
       if (st2 >= 0.24) this._once('s2_throw_1', () => this.audio.playThrow());
       if (st2 >= 0.48) this._once('s2_hit_1', () => this.audio.playTravelerHit('coffee'));
+      if (st2 >= this.s2Dur) {
+        this._goToSlide(3);
+      }
+      return false;
     }
 
-    if (this.time >= this.s2End) {
-      const st3 = this.time - this.s2End;
+    if (this.slideIndex === 3) {
+      const st3 = this.slideTime;
       this._once('s3_voice', () => {
         this.audio.speak('Hit 7 Pilots in a row for a Raise the Standard Bonus!', {
           rate: 1.2,
@@ -418,24 +586,23 @@ class ExplainerVideo {
       if (st3 >= 0.18 + 6 * 0.16) {
         this._once('s3_fanfare', () => this.audio.playRaiseTheStandardFanfare());
       }
+      return st3 >= this.s3Dur;
     }
 
-    return this.time >= this.duration;
+    return true;
   }
 
   draw(ctx) {
-    const t = this.time;
-
     ctx.drawImage(this.sprites.terminalBgClean, 0, 0, GAME_W, GAME_H);
 
-    if (t < this.s0End) {
-      this._drawScene0Title(ctx, t);
-    } else if (t < this.s1End) {
-      this._drawScene1Pilots(ctx, t - this.s0End);
-    } else if (t < this.s2End) {
-      this._drawScene2Travelers(ctx, t - this.s1End);
+    if (this.slideIndex === 0) {
+      this._drawScene0Title(ctx, this.slideTime);
+    } else if (this.slideIndex === 1) {
+      this._drawScene1Pilots(ctx, this.slideTime);
+    } else if (this.slideIndex === 2) {
+      this._drawScene2Travelers(ctx, this.slideTime);
     } else {
-      this._drawScene3SevenPilots(ctx, t - this.s2End);
+      this._drawScene3SevenPilots(ctx, this.slideTime);
     }
   }
 
@@ -551,124 +718,82 @@ class ExplainerVideo {
     return { dw, dh };
   }
 
-  // SLIDE 1: 3 Pilots across Vertical Lanes — Close (+50) -> Mid (+100) -> Far (+125 FAR!)
+  // SLIDE 1: Interactive "TAP THE PILOTS!" — Tap all 3 Pilots to Advance!
   _drawScene1Pilots(ctx, st) {
-    this._drawUpperHeading(ctx, 'TAG PILOTS!', 'AIM FAR FOR BIGGER POINTS', '#ffd447');
+    const remaining = this.s1Pilots.length - this.s1HitCount;
+    const subText =
+      remaining === 0
+        ? 'GREAT! ALL 3 TAPPED!'
+        : remaining === this.s1Pilots.length
+        ? 'TAP ALL 3 TO CONTINUE'
+        : `${remaining} PILOT${remaining > 1 ? 'S' : ''} LEFT!`;
+    const subCol = remaining === 0 ? '#6eff8e' : '#b8deff';
+    this._drawUpperHeading(ctx, 'TAP THE PILOTS!', subText, '#ffd447', subCol);
 
-    const startX = 42;
-    const stopX = 112;
-
-    const pilots = [
-      {
-        label: '+125 FAR!',
-        color: '#ffe552',
-        y: 268,
-        scale: 0.72,
-        pilotIdx: 2,
-        walkRate: 8,
-        throwStart: 2.02,
-        hitTime: 2.32,
-        shrink: 0.62,
-        loft: 34,
-        popX: stopX + 30,
-        popY: 240,
-      },
-      {
-        label: '+100',
-        color: '#6eff8e',
-        y: 356,
-        scale: 0.96,
-        pilotIdx: 1,
-        walkRate: 10,
-        throwStart: 1.22,
-        hitTime: 1.48,
-        shrink: 0.44,
-        loft: 22,
-        popX: stopX + 34,
-        popY: 318,
-      },
-      {
-        label: '+50',
-        color: '#80f4ff',
-        y: 454,
-        scale: 1.20,
-        pilotIdx: 0,
-        walkRate: 12,
-        throwStart: 0.44,
-        hitTime: 0.68,
-        shrink: 0.24,
-        loft: 12,
-        popX: stopX + 40,
-        popY: 404,
-      },
-    ];
-
-    const getPilotX = (p) => {
-      if (st >= p.hitTime) return stopX;
-      return startX + (stopX - startX) * (st / p.hitTime);
-    };
-
-    for (const p of pilots) {
-      const isHit = st >= p.hitTime;
-      const hitAge = st - p.hitTime;
-      const pxX = getPilotX(p);
+    // Draw all 3 pilots back-to-front (Far -> Mid -> Close)
+    for (const p of this.s1Pilots) {
       const pSheet = this.sprites.pilots[p.pilotIdx];
       const walkPhase = Math.floor(st * p.walkRate) % 4;
-      const bounceY = isHit && hitAge < 0.22 ? -Math.sin((hitAge / 0.22) * Math.PI) * 7 : 0;
-      const hitFlash = isHit && hitAge < 0.22 && Math.floor(hitAge * 28) % 2 === 0;
+      const bounceY = p.hit && p.hitAge < 0.22 ? -Math.sin((p.hitAge / 0.22) * Math.PI) * 7 : 0;
+      const hitFlash = p.hit && p.hitAge < 0.22 && Math.floor(p.hitAge * 28) % 2 === 0;
 
       this._drawDemoChar(
         ctx,
-        isHit ? pSheet.happy : pSheet.walk,
-        isHit ? 0 : walkPhase,
-        pxX,
+        p.hit ? pSheet.happy : pSheet.walk,
+        p.hit ? 0 : walkPhase,
+        p.x,
         p.y + bounceY,
         p.scale,
-        1,
-        isHit,
+        p.dir,
+        p.hit,
         hitFlash
       );
-    }
 
-    for (const p of pilots) {
-      if (st >= p.hitTime) {
-        const hitAge = st - p.hitTime;
-        const chestY = Math.round(p.y - 35 * p.scale);
-        if (hitAge < 0.36) {
-          const cols = ['#ffd447', '#ffffff', '#e32e24', '#3388ff'];
-          for (let i = 0; i < 12; i++) {
-            const a = (i / 12) * Math.PI * 2;
-            const r = 5 + hitAge * 68;
-            px(ctx, stopX + Math.cos(a) * r, chestY + Math.sin(a) * r, 3, 3, cols[i % 4]);
-          }
-        }
-        const floatUp = Math.min(8, hitAge * 22);
-        drawPixelText(ctx, p.label, p.popX, Math.round(p.popY - floatUp), {
-          scale: p.label === '+125 FAR!' ? 2 : 1,
-          color: p.color,
-          outline: '#061024',
-          align: 'left',
-        });
+      // Pulsing tap target indicator on unhit pilots so players immediately see they are tappable
+      if (!p.hit && !p.pendingHit) {
+        const chestY = Math.round(p.y - 34 * p.scale);
+        const pulse = Math.sin(st * 7 + p.id * 2.1) > 0;
+        this._drawDemoReticle(ctx, Math.round(p.x), chestY, pulse);
       }
     }
 
-    const activeTarget = st < 1.02 ? pilots[2] : st < 1.84 ? pilots[1] : pilots[0];
-    const targetChestY = Math.round(activeTarget.y - 35 * activeTarget.scale);
-    const activeIsHit = st >= activeTarget.hitTime;
-
-    if (st >= activeTarget.throwStart && st < activeTarget.hitTime) {
-      const prog = (st - activeTarget.throwStart) / (activeTarget.hitTime - activeTarget.throwStart);
-      const persp = 1 - Math.pow(1 - prog, 2.0);
-      const ly = Math.round(544 + (targetChestY - 544) * persp - Math.sin(prog * Math.PI) * activeTarget.loft);
-      const lScale = Math.max(0.32, 1.24 * (1 - prog * activeTarget.shrink));
-      const spin = this.sprites.lanyardSpin[Math.floor(st * 40) % 8];
-      const lw = Math.round(spin.width * lScale);
-      const lh = Math.round(spin.height * lScale);
-      ctx.drawImage(spin, stopX - Math.round(lw / 2), ly - Math.round(lh / 2), lw, lh);
+    // Sparkle bursts & floating point labels on tapped pilots
+    for (const p of this.s1Pilots) {
+      if (!p.hit) continue;
+      const chestY = Math.round(p.y - 35 * p.scale);
+      if (p.hitAge < 0.36) {
+        const cols = ['#ffd447', '#ffffff', '#e32e24', '#3388ff'];
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          const r = 5 + p.hitAge * 68;
+          px(ctx, p.x + Math.cos(a) * r, chestY + Math.sin(a) * r, 3, 3, cols[i % 4]);
+        }
+      }
+      const floatUp = Math.min(10, p.hitAge * 24);
+      const popScale = p.label === '+125 FAR!' ? 2 : 1;
+      const halfW = Math.ceil((p.label.length * 6 * popScale) / 2) + 6;
+      const popX = Math.max(halfW, Math.min(GAME_W - halfW, Math.round(p.x)));
+      const popY = Math.round(p.y - 60 * p.scale - floatUp);
+      drawPixelText(ctx, p.label, popX, popY, {
+        scale: popScale,
+        color: p.color,
+        outline: '#061024',
+        align: 'center',
+      });
     }
 
-    const reticleX = st >= activeTarget.throwStart ? stopX : Math.round(getPilotX(activeTarget) + 10);
-    this._drawDemoReticle(ctx, reticleX, targetChestY, !activeIsHit);
+    // Flying lanyards launched by the player's taps
+    for (const thr of this.s1Throws) {
+      const prog = Math.min(1, thr.age / thr.dur);
+      const persp = 1 - Math.pow(1 - prog, 2.0);
+      const lx = Math.round(thr.startX + (thr.targetX - thr.startX) * prog);
+      const ly = Math.round(544 + (thr.targetY - 544) * persp - Math.sin(prog * Math.PI) * thr.loft);
+      const lScale = Math.max(0.32, 1.24 * (1 - prog * thr.shrink));
+      const spin = this.sprites.lanyardSpin[Math.floor((st + thr.age) * 40) % 8];
+      const lw = Math.round(spin.width * lScale);
+      const lh = Math.round(spin.height * lScale);
+      ctx.drawImage(spin, lx - Math.round(lw / 2), ly - Math.round(lh / 2), lw, lh);
+    }
   }
 
   // SLIDE 2: 6 Enlarged Travelers in 2 Clean Vertical Rows — Coffee Hit Demo!

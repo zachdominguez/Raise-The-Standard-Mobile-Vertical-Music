@@ -144,8 +144,8 @@ class APARaiseTheStandardGame {
       new TerminalWindowPane(56, 60, 50, 49),
       new TerminalWindowPane(165, 60, 50, 49),
       new TerminalWindowPane(218, 60, 49, 49),
-      // Lower Row (y: 112..180; left-outer stops cleanly above Jet Coffee fascia)
-      new TerminalWindowPane(3, 112, 50, 56),
+      // Lower Row (y: 112..180; left-outer stops cleanly above raised Jet Coffee fascia at y=158)
+      new TerminalWindowPane(3, 112, 50, 46),
       new TerminalWindowPane(56, 112, 50, 68),
       new TerminalWindowPane(165, 112, 50, 68),
       new TerminalWindowPane(218, 112, 49, 68),
@@ -507,6 +507,9 @@ class APARaiseTheStandardGame {
     }
 
     if (this.state === 'EXPLAINER') {
+      if (pt) {
+        this.explainer.handleTap(pt.x, pt.y);
+      }
       return;
     }
 
@@ -610,7 +613,19 @@ class APARaiseTheStandardGame {
 
   _spawnCharacter() {
     this.spawnCount++;
-    const laneIndex = Math.floor(Math.random() * LANES.length);
+    // Prefer least-crowded lanes so travelers & pilots spread evenly across all 5 rows (window edge to foreground)
+    const laneCounts = LANES.map(() => 0);
+    for (const c of this.characters) {
+      if (c.alive && c.laneIndex >= 0 && c.laneIndex < laneCounts.length) {
+        laneCounts[c.laneIndex]++;
+      }
+    }
+    const minCount = Math.min(...laneCounts);
+    const openLanes = [];
+    for (let i = 0; i < laneCounts.length; i++) {
+      if (laneCounts[i] <= minCount) openLanes.push(i);
+    }
+    const laneIndex = openLanes[Math.floor(Math.random() * openLanes.length)];
     const dir = Math.random() > 0.5 ? 1 : -1;
 
     // Keep at least 3 unhit pilots active across the 5 rows while filling rows with varied travelers!
@@ -644,7 +659,7 @@ class APARaiseTheStandardGame {
     const scaleEst = isPilot ? LANES[laneIndex].scale * 1.05 : LANES[laneIndex].scale * 1.18;
     const spawnX = dir === 1 ? -38 * scaleEst : GAME_W + 38 * scaleEst;
     const tooClose = this.characters.some(
-      (c) => c.laneIndex === laneIndex && Math.abs(c.x - spawnX) < 50 * scaleEst
+      (c) => c.laneIndex === laneIndex && Math.abs(c.x - spawnX) < 64 * scaleEst
     );
     if (tooClose) return;
 
@@ -722,8 +737,8 @@ class APARaiseTheStandardGame {
         !this.coffeeSign.fallen &&
         proj.x >= 6 &&
         proj.x <= 84 &&
-        proj.y >= 166 &&
-        proj.y <= 186
+        proj.y >= 156 &&
+        proj.y <= 176
       ) {
         proj.alive = false;
         this._onCoffeeSignHit(proj.x);
@@ -733,7 +748,7 @@ class APARaiseTheStandardGame {
       // C. Central Airport Trash Can under DEPART pillar
       for (const can of this.trashCans) {
         if (can.hitState) continue;
-        if (Math.abs(proj.x - can.cx) <= 13 && proj.y >= 192 && proj.y <= 218) {
+        if (Math.abs(proj.x - can.cx) <= 13 && proj.y >= 178 && proj.y <= 204) {
           proj.alive = false;
           this._onTrashCanHit(can, proj.x);
           return;
@@ -743,7 +758,7 @@ class APARaiseTheStandardGame {
       // D. Potted Palm Plants
       for (const plant of this.plants) {
         if (plant.broken) continue;
-        if (Math.abs(proj.x - plant.cx) <= 13 && proj.y >= 178 && proj.y <= 218) {
+        if (Math.abs(proj.x - plant.cx) <= 13 && proj.y >= 164 && proj.y <= 204) {
           proj.alive = false;
           this._onPlantHit(plant, proj.x, proj.y);
           return;
@@ -821,7 +836,7 @@ class APARaiseTheStandardGame {
       this.particles.push(
         new Particle(
           45 + (Math.random() - 0.5) * 56,
-          176 + (Math.random() - 0.5) * 6,
+          166 + (Math.random() - 0.5) * 6,
           (Math.random() - 0.5) * 85,
           -30 - Math.random() * 45,
           cols[i % cols.length],

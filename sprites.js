@@ -1527,34 +1527,34 @@ function buildTerminalBackground(includeSignText = true) {
   drawGateSign(5, 'GATE A1', '#3d8bff');
   drawGateSign(219, 'GATE B7', '#e32e24');
 
-  // --- 4. Back Wall Concourse Strip (y: 186..214) ---
-  px(ctx, 0, 186, GAME_W, 28, '#c8d1de');
+  // --- 4. Back Wall Concourse Strip (y: 186..200 — tight along bottom of windows!) ---
+  px(ctx, 0, 186, GAME_W, 14, '#c8d1de');
   px(ctx, 0, 186, GAME_W, 2, '#eef4fc');
-  px(ctx, 0, 211, GAME_W, 3, '#6e7c94'); // baseboard
+  px(ctx, 0, 197, GAME_W, 3, '#6e7c94'); // baseboard
 
-  // Left-side Coffee Kiosk (bare mounting fascia behind dynamic destructible JetCoffeeSign)
-  px(ctx, 8, 168, 74, 45, '#261b17');
-  px(ctx, 10, 170, 70, 11, '#1c1310');
-  px(ctx, 16, 174, 3, 3, '#6e7c94'); // left mounting bracket visible once sign falls
-  px(ctx, 71, 174, 3, 3, '#6e7c94'); // right mounting bracket visible once sign falls
-  px(ctx, 10, 181, 70, 1, '#5e4334');
+  // Left-side Coffee Kiosk (sits flush at y=200 right beneath left window!)
+  px(ctx, 8, 158, 74, 41, '#261b17');
+  px(ctx, 10, 160, 70, 11, '#1c1310');
+  px(ctx, 16, 164, 3, 3, '#6e7c94'); // left mounting bracket visible once sign falls
+  px(ctx, 71, 164, 3, 3, '#6e7c94'); // right mounting bracket visible once sign falls
+  px(ctx, 10, 171, 70, 1, '#5e4334');
   // Kiosk window interior + glowing espresso machine + barista silhouette
-  px(ctx, 13, 182, 64, 15, '#473024');
-  px(ctx, 18, 187, 12, 9, '#a6b2c2'); // espresso machine
-  px(ctx, 20, 189, 4, 3, '#e33b2b');
-  px(ctx, 48, 185, 8, 11, '#222838'); // barista torso
-  px(ctx, 49, 183, 6, 4, '#e0ac84');  // barista head
+  px(ctx, 13, 172, 64, 14, '#473024');
+  px(ctx, 18, 176, 12, 9, '#a6b2c2'); // espresso machine
+  px(ctx, 20, 178, 4, 3, '#e33b2b');
+  px(ctx, 48, 174, 8, 11, '#222838'); // barista torso
+  px(ctx, 49, 172, 6, 4, '#e0ac84');  // barista head
   // Kiosk wood counter
-  px(ctx, 10, 197, 70, 16, '#7d4d2a');
-  px(ctx, 10, 197, 70, 3, '#ba7c47');
-  px(ctx, 33, 193, 5, 4, '#ffffff'); // cup on counter
+  px(ctx, 10, 186, 70, 13, '#7d4d2a');
+  px(ctx, 10, 186, 70, 3, '#ba7c47');
+  px(ctx, 33, 182, 5, 4, '#ffffff'); // cup on counter
 
   // Central Concourse Pillar (bare mounting brackets & power socket behind dynamic 2-hit DepartSign!)
   const pxX = 107;
-  px(ctx, pxX, 59, 56, 155, '#34425c');
-  px(ctx, pxX + 2, 59, 52, 155, '#5a6c8c');
-  px(ctx, pxX + 4, 59, 6, 155, '#7c90b3'); // highlight
-  // Bare mounting rail, left/right wall brackets & dark wall cable box (revealed when DEPART sign tilts or falls!)
+  px(ctx, pxX, 59, 56, 141, '#34425c');
+  px(ctx, pxX + 2, 59, 52, 141, '#5a6c8c');
+  px(ctx, pxX + 4, 59, 6, 141, '#7c90b3'); // highlight
+  // Bare mounting rail, left/right wall brackets & dark wall cable box
   px(ctx, pxX + 9, 108, 38, 3, '#384661');
   px(ctx, pxX + 10, 106, 5, 6, '#879ab5');  // top-left mounting bracket
   px(ctx, pxX + 41, 106, 5, 6, '#879ab5');  // top-right mounting bracket
@@ -1563,28 +1563,28 @@ function buildTerminalBackground(includeSignText = true) {
   px(ctx, pxX + 10, 139, 5, 4, '#6b7d99');  // lower-left support tab
   px(ctx, pxX + 41, 139, 5, 4, '#6b7d99');  // lower-right support tab
 
-  // Right-side Gate Seating Row (Steel & Navy Airport Bench, x: 174..232)
+  // Right-side Gate Seating Row (Steel & Navy Airport Bench, flush at y=200)
   const bx = 174;
-  px(ctx, bx, 196, 58, 14, '#313d52');
+  px(ctx, bx, 184, 58, 12, '#313d52');
   for (let i = 0; i < 4; i++) {
-    px(ctx, bx + 2 + i * 14, 195, 12, 8, '#1b3870');
-    px(ctx, bx + 3 + i * 14, 196, 10, 3, '#2b54a3');
-    px(ctx, bx + 2 + i * 14, 204, 12, 4, '#142a54');
+    px(ctx, bx + 2 + i * 14, 183, 12, 7, '#1b3870');
+    px(ctx, bx + 3 + i * 14, 184, 10, 3, '#2b54a3');
+    px(ctx, bx + 2 + i * 14, 191, 12, 4, '#142a54');
   }
-  px(ctx, bx + 5, 209, 2, 5, '#7e8fa8');
-  px(ctx, bx + 50, 209, 2, 5, '#7e8fa8');
+  px(ctx, bx + 5, 195, 2, 5, '#7e8fa8');
+  px(ctx, bx + 50, 195, 2, 5, '#7e8fa8');
 
-  // --- 5. Polished Terrazzo Concourse Floor with Deep 5-Row Vertical Perspective (y: 214..540) ---
-  const floorGrad = ctx.createLinearGradient(0, 214, 0, GAME_H);
+  // --- 5. Polished Terrazzo Concourse Floor Starting Right Along Bottom of Windows (y: 200..540) ---
+  const floorGrad = ctx.createLinearGradient(0, 200, 0, GAME_H);
   floorGrad.addColorStop(0, '#a3b2c7');
   floorGrad.addColorStop(0.32, '#899ab3');
   floorGrad.addColorStop(0.70, '#6b7d99');
   floorGrad.addColorStop(1, '#485870');
   ctx.fillStyle = floorGrad;
-  ctx.fillRect(0, 214, GAME_W, GAME_H - 214);
+  ctx.fillRect(0, 200, GAME_W, GAME_H - 200);
 
-  // Subtle horizontal perspective lane dividers & tile rows across full 540px height
-  const tileYs = [216, 224, 236, 252, 272, 298, 330, 368, 414, 466, 524];
+  // Subtle horizontal perspective lane dividers & tile rows across full concourse
+  const tileYs = [202, 212, 226, 244, 266, 294, 328, 368, 414, 466, 524];
   for (let i = 0; i < tileYs.length; i++) {
     const ty = tileYs[i];
     if (i % 2 === 0 && i < tileYs.length - 1) {
@@ -1602,7 +1602,7 @@ function buildTerminalBackground(includeSignText = true) {
   for (let i = -6; i <= 6; i++) {
     const endX = vpX + i * 62;
     ctx.beginPath();
-    ctx.moveTo(vpX + i * 16, 214);
+    ctx.moveTo(vpX + i * 16, 200);
     ctx.lineTo(endX, GAME_H);
     ctx.stroke();
   }
@@ -1611,20 +1611,20 @@ function buildTerminalBackground(includeSignText = true) {
   ctx.fillStyle = 'rgba(210, 236, 255, 0.14)';
   for (const rx of [16, 178]) {
     ctx.beginPath();
-    ctx.moveTo(rx, 215);
-    ctx.lineTo(rx + 46, 215);
-    ctx.lineTo(rx + 66, 296);
-    ctx.lineTo(rx - 12, 296);
+    ctx.moveTo(rx, 201);
+    ctx.lineTo(rx + 46, 201);
+    ctx.lineTo(rx + 66, 286);
+    ctx.lineTo(rx - 12, 286);
     ctx.closePath();
     ctx.fill();
   }
 
   // Subtle concourse carpet accent strip along middle walkway (Lane 2)
   ctx.fillStyle = 'rgba(20, 62, 138, 0.15)';
-  ctx.fillRect(0, 354, GAME_W, 24);
+  ctx.fillRect(0, 336, GAME_W, 24);
   ctx.fillStyle = 'rgba(227, 46, 36, 0.17)';
-  ctx.fillRect(0, 354, GAME_W, 1);
-  ctx.fillRect(0, 377, GAME_W, 1);
+  ctx.fillRect(0, 336, GAME_W, 1);
+  ctx.fillRect(0, 359, GAME_W, 1);
 
   return canvas;
 }
@@ -1671,21 +1671,21 @@ function buildSimpleTerminalBackground() {
     px(ctx, sx + 4, 50, 38, 2, '#86b5db');
   }
 
-  // 4. Clean Back Wall Concourse Strip (y: 186..214)
-  px(ctx, 0, 186, GAME_W, 28, '#c8d1de');
+  // 4. Clean Back Wall Concourse Strip (y: 186..200)
+  px(ctx, 0, 186, GAME_W, 14, '#c8d1de');
   px(ctx, 0, 186, GAME_W, 2, '#eef4fc');
-  px(ctx, 0, 211, GAME_W, 3, '#6e7c94');
+  px(ctx, 0, 197, GAME_W, 3, '#6e7c94');
 
-  // 5. Polished Terrazzo Concourse Floor (y: 214..540)
-  const floorGrad = ctx.createLinearGradient(0, 214, 0, GAME_H);
+  // 5. Polished Terrazzo Concourse Floor (y: 200..540)
+  const floorGrad = ctx.createLinearGradient(0, 200, 0, GAME_H);
   floorGrad.addColorStop(0, '#a3b2c7');
   floorGrad.addColorStop(0.32, '#899ab3');
   floorGrad.addColorStop(0.70, '#6b7d99');
   floorGrad.addColorStop(1, '#485870');
   ctx.fillStyle = floorGrad;
-  ctx.fillRect(0, 214, GAME_W, GAME_H - 214);
+  ctx.fillRect(0, 200, GAME_W, GAME_H - 200);
 
-  const tileYs = [216, 224, 236, 252, 272, 298, 330, 368, 414, 466, 524];
+  const tileYs = [202, 212, 226, 244, 266, 294, 328, 368, 414, 466, 524];
   for (let i = 0; i < tileYs.length; i++) {
     const ty = tileYs[i];
     if (i % 2 === 0 && i < tileYs.length - 1) {
@@ -1702,16 +1702,16 @@ function buildSimpleTerminalBackground() {
   for (let i = -6; i <= 6; i++) {
     const endX = vpX + i * 62;
     ctx.beginPath();
-    ctx.moveTo(vpX + i * 16, 214);
+    ctx.moveTo(vpX + i * 16, 200);
     ctx.lineTo(endX, GAME_H);
     ctx.stroke();
   }
 
   ctx.fillStyle = 'rgba(20, 62, 138, 0.14)';
-  ctx.fillRect(0, 354, GAME_W, 24);
+  ctx.fillRect(0, 336, GAME_W, 24);
   ctx.fillStyle = 'rgba(227, 46, 36, 0.16)';
-  ctx.fillRect(0, 354, GAME_W, 1);
-  ctx.fillRect(0, 377, GAME_W, 1);
+  ctx.fillRect(0, 336, GAME_W, 1);
+  ctx.fillRect(0, 359, GAME_W, 1);
 
   return canvas;
 }

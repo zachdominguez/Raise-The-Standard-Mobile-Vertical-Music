@@ -9,22 +9,22 @@ const { GAME_W, drawPixelText } = window.APA;
 const AIM_BOUNDS = {
   minY: 62,
   maxY: 516,
-  defaultY: 344,
-  lowY: 478,
-  highY: 238,
+  defaultY: 320,
+  lowY: 472,
+  highY: 194,
 };
 
 const LANES = [
-  // Lane 0: Furthest near terminal windows (+125 FAR!)
-  { index: 0, yBase: 266, scale: 0.72, zCenter: 0.92, zMin: 0.84, zMax: 1.00, speedMul: 0.50 },
-  // Lane 1: Mid-Far walkway (+100)
-  { index: 1, yBase: 320, scale: 0.88, zCenter: 0.76, zMin: 0.68, zMax: 0.84, speedMul: 0.66 },
+  // Lane 0: Top row moving right along the bottom of the terminal windows (+125 FAR!)
+  { index: 0, yBase: 216, scale: 0.64, zCenter: 0.92, zMin: 0.84, zMax: 1.00, speedMul: 0.50 },
+  // Lane 1: Upper-Mid walkway (+100)
+  { index: 1, yBase: 282, scale: 0.82, zCenter: 0.76, zMin: 0.68, zMax: 0.84, speedMul: 0.66 },
   // Lane 2: Center concourse (+100)
-  { index: 2, yBase: 382, scale: 1.04, zCenter: 0.58, zMin: 0.50, zMax: 0.66, speedMul: 0.82 },
-  // Lane 3: Mid-Close concourse (+50)
-  { index: 3, yBase: 452, scale: 1.22, zCenter: 0.40, zMin: 0.32, zMax: 0.48, speedMul: 0.98 },
+  { index: 2, yBase: 356, scale: 1.00, zCenter: 0.58, zMin: 0.50, zMax: 0.66, speedMul: 0.82 },
+  // Lane 3: Lower-Mid concourse (+50)
+  { index: 3, yBase: 436, scale: 1.18, zCenter: 0.40, zMin: 0.32, zMax: 0.48, speedMul: 0.98 },
   // Lane 4: Foreground close row (+50)
-  { index: 4, yBase: 528, scale: 1.40, zCenter: 0.22, zMin: 0.14, zMax: 0.30, speedMul: 1.14 },
+  { index: 4, yBase: 524, scale: 1.38, zCenter: 0.22, zMin: 0.14, zMax: 0.30, speedMul: 1.14 },
 ];
 
 const TRAVELER_TYPES = ['coffee', 'stroller', 'suitcase', 'tourist', 'phone', 'wheelchair'];
@@ -365,7 +365,7 @@ class LanyardProjectile {
 
     // Normalized elevation across all 5 lanes (0 = Close Lane 4, 1 = Far Lane 0 / Windows)
     this.elev = Math.max(0, Math.min(1, (AIM_BOUNDS.lowY - this.targetY) / (AIM_BOUNDS.lowY - AIM_BOUNDS.highY)));
-    this.isBackWallShot = this.targetY < 214;
+    this.isBackWallShot = this.targetY < 186;
     this.targetZ = this.isBackWallShot ? 0.96 : 0.22 + this.elev * (0.92 - 0.22);
     this.maxZ = Math.min(1.06, this.targetZ + 0.12);
     this.loft = this.isBackWallShot ? 28 : 8 + this.elev * 26;
@@ -414,7 +414,7 @@ class LanyardProjectile {
     const scale = this.getScale();
 
     // Subtle ground shadow directly below projectile in perspective
-    const shadowY = 532 + (248 - 532) * Math.min(1, this.z);
+    const shadowY = 532 + (216 - 532) * Math.min(1, this.z);
     ctx.fillStyle = 'rgba(0, 10, 26, 0.26)';
     ctx.fillRect(
       Math.round(this.x - 10 * scale),
@@ -594,7 +594,7 @@ class PottedPlant {
   constructor(plx) {
     this.plx = plx;          // Left edge of planter (88 or 244)
     this.cx = plx + 7;       // Center X
-    this.baseY = 214;        // Concourse floor base Y
+    this.baseY = 200;        // Concourse floor base Y
     this.broken = false;
     this.breakAge = 0;
     this.fallDir = plx > GAME_W - 50 ? -1 : 1; // Rightmost plant falls inward onto floor
@@ -688,11 +688,11 @@ class PottedPlant {
 class JetCoffeeSign {
   constructor() {
     this.x = 10;
-    this.y = 170;
+    this.y = 160;
     this.w = 70;
     this.h = 12;
     this.cx = this.x + this.w / 2; // 45
-    this.cy = this.y + this.h / 2; // 176
+    this.cy = this.y + this.h / 2; // 166
     this.fallen = false;
     this.vy = 0;
     this.vx = 0;
@@ -721,9 +721,9 @@ class JetCoffeeSign {
     // Keep sign inside left/kiosk floor area
     this.cx = Math.max(38, Math.min(72, this.cx));
 
-    // Floor impact right in front of the coffee counter (y ≈ 209)
-    if (this.cy >= 209) {
-      this.cy = 209;
+    // Floor impact right in front of the coffee counter (y ≈ 195)
+    if (this.cy >= 195) {
+      this.cy = 195;
       if (!this.bounced) {
         this.bounced = true;
         this.vy = -78;
@@ -768,7 +768,7 @@ class JetCoffeeSign {
 class AirportTrashCan {
   constructor(cx) {
     this.cx = cx;      // Centered beneath central DEPART pillar (135)
-    this.baseY = 214;  // Sits flush on concourse floor at base of pillar
+    this.baseY = 200;  // Sits flush on concourse floor at base of pillar
     this.w = 14;
     this.h = 18;
     this.hitState = false;
@@ -1114,9 +1114,9 @@ class DepartSign {
       // Keep fallen board near the central pillar concourse area
       this.cx = Math.max(104, Math.min(166, this.cx));
 
-      // Floor impact right on the concourse floor (y ≈ 197 so bottom edge rests around y=218)
-      if (this.cy >= 197) {
-        this.cy = 197;
+      // Floor impact right on the concourse floor (y ≈ 184 so bottom edge rests around y=205)
+      if (this.cy >= 184) {
+        this.cy = 184;
         if (!this.bounced) {
           this.bounced = true;
           this.vy = -82;
