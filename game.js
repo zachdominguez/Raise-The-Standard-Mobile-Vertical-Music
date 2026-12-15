@@ -941,18 +941,22 @@ class APARaiseTheStandardGame {
     this.streakPips++;
     if (this.streak > this.bestStreak) this.bestStreak = this.streak;
 
-    // Distance-based pilot scoring across 5 rows
+    // Distance-based pilot scoring across 5 rows (furthest top row = +150!)
     let pts = 100;
     let popLabel = '+100';
     let popColor = '#6eff8e';
     if (pilot.laneIndex >= 3) {
       pts = 50;
       popLabel = '+50';
-      popColor = '#8dffb3';
-    } else if (pilot.laneIndex === 0) {
+      popColor = '#80f4ff';
+    } else if (pilot.laneIndex === 1) {
       pts = 125;
-      popLabel = '+125 FAR!';
+      popLabel = '+125';
       popColor = '#ffe552';
+    } else if (pilot.laneIndex === 0) {
+      pts = 150;
+      popLabel = '+150 FAR!';
+      popColor = '#ffd447';
     }
 
     this.pilotPoints += pts;

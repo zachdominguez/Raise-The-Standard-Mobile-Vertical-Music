@@ -310,50 +310,68 @@ class ExplainerVideo {
     this.s1Pilots = [
       {
         id: 0,
-        range: 'far',
-        label: '+125 FAR!',
-        color: '#ffe552',
-        x: 78,
-        y: 238,
+        range: 'top',
+        label: '+150 FAR!',
+        color: '#ffd447',
+        x: 68,
+        y: 216,
         dir: 1,
-        speed: 44,
-        scale: 0.72,
-        pilotIdx: 2,
+        speed: 40,
+        scale: 0.64,
+        pilotIdx: 3,
         walkRate: 8,
-        shrink: 0.62,
-        loft: 34,
+        shrink: 0.66,
+        loft: 36,
         hit: false,
         pendingHit: false,
         hitAge: 0,
       },
       {
         id: 1,
-        range: 'mid',
-        label: '+100',
-        color: '#6eff8e',
-        x: 192,
-        y: 344,
+        range: 'far',
+        label: '+125',
+        color: '#ffe552',
+        x: 202,
+        y: 288,
         dir: -1,
-        speed: 52,
-        scale: 0.96,
-        pilotIdx: 1,
-        walkRate: 10,
-        shrink: 0.44,
-        loft: 22,
+        speed: 46,
+        scale: 0.80,
+        pilotIdx: 2,
+        walkRate: 9,
+        shrink: 0.54,
+        loft: 28,
         hit: false,
         pendingHit: false,
         hitAge: 0,
       },
       {
         id: 2,
+        range: 'mid',
+        label: '+100',
+        color: '#6eff8e',
+        x: 82,
+        y: 368,
+        dir: 1,
+        speed: 52,
+        scale: 0.98,
+        pilotIdx: 1,
+        walkRate: 10,
+        shrink: 0.40,
+        loft: 20,
+        hit: false,
+        pendingHit: false,
+        hitAge: 0,
+      },
+      {
+        id: 3,
         range: 'close',
         label: '+50',
         color: '#80f4ff',
-        x: 86,
-        y: 454,
-        dir: 1,
+        x: 190,
+        y: 458,
+        dir: -1,
         speed: 58,
-        scale: 1.20,
+        scale: 1.18,
         pilotIdx: 0,
         walkRate: 12,
         shrink: 0.24,
@@ -415,7 +433,7 @@ class ExplainerVideo {
   }
 
   handleTap(tx, ty) {
-    // --- SLIDE 1: Tap all 3 pilots ---
+    // --- SLIDE 1: Tap all 4 pilots ---
     if (this.slideIndex === 1) {
       if (this.s1HitCount >= this.s1Pilots.length) return false;
 
@@ -440,8 +458,8 @@ class ExplainerVideo {
 
       if (matched) {
         matched.pendingHit = true;
-        // Voiceover "Aim Far to Score Big" activates when mid-range or far-range pilot is tapped!
-        if (matched.range === 'mid' || matched.range === 'far') {
+        // Voiceover "Aim Far to Score Big" activates when mid, far, or top-row pilot is tapped!
+        if (matched.range === 'mid' || matched.range === 'far' || matched.range === 'top') {
           this._once('s1_aim_far_vo', () => {
             this.audio.speak('Aim far to score big!', {
               rate: 1.18,
@@ -809,14 +827,15 @@ class ExplainerVideo {
     return { dw, dh };
   }
 
-  // SLIDE 1: Interactive "TAP THE PILOTS!" — Tap all 3 Pilots to Advance!
+  // SLIDE 1: Interactive "TAP THE PILOTS!" — Tap all 4 Pilots (+50/+100/+125/+150) to Advance!
   _drawScene1Pilots(ctx, st) {
-    const remaining = this.s1Pilots.length - this.s1HitCount;
+    const total = this.s1Pilots.length;
+    const remaining = total - this.s1HitCount;
     const subText =
       remaining === 0
-        ? 'GREAT! ALL 3 TAPPED!'
-        : remaining === this.s1Pilots.length
-        ? 'TAP ALL 3 TO CONTINUE'
+        ? `GREAT! ALL ${total} TAPPED!`
+        : remaining === total
+        ? `TAP ALL ${total} TO CONTINUE`
         : `${remaining} PILOT${remaining > 1 ? 'S' : ''} LEFT!`;
     const subCol = remaining === 0 ? '#6eff8e' : '#b8deff';
     this._drawUpperHeading(ctx, 'TAP THE PILOTS!', subText, '#ffd447', subCol, {
@@ -826,7 +845,7 @@ class ExplainerVideo {
       subScale: 2,
     });
 
-    // Draw all 3 pilots back-to-front (Far -> Mid -> Close)
+    // Draw all 4 pilots back-to-front (Top +150 -> Far +125 -> Mid +100 -> Close +50)
     for (const p of this.s1Pilots) {
       const pSheet = this.sprites.pilots[p.pilotIdx];
       const walkPhase = Math.floor(st * p.walkRate) % 4;
@@ -844,13 +863,6 @@ class ExplainerVideo {
         p.hit,
         hitFlash
       );
-
-      // Pulsing tap target indicator on unhit pilots
-      if (!p.hit && !p.pendingHit) {
-        const chestY = Math.round(p.y - 34 * p.scale);
-        const pulse = Math.sin(st * 7 + p.id * 2.1) > 0;
-        this._drawDemoReticle(ctx, Math.round(p.x), chestY, pulse);
-      }
     }
 
     // Sparkle bursts & floating point labels on tapped pilots
@@ -866,7 +878,7 @@ class ExplainerVideo {
         }
       }
       const floatUp = Math.min(10, p.hitAge * 24);
-      const popScale = p.label === '+125 FAR!' ? 2 : 1;
+      const popScale = p.range === 'top' ? 2 : 1;
       const halfW = Math.ceil((p.label.length * 6 * popScale) / 2) + 6;
       const popX = Math.max(halfW, Math.min(GAME_W - halfW, Math.round(p.x)));
       const popY = Math.round(p.y - 60 * p.scale - floatUp);
@@ -924,13 +936,6 @@ class ExplainerVideo {
         hitFlash
       );
       if (isThisHit) hitDh = dh;
-
-      // Subtle pulsing target reticles while waiting for the player to tap a traveler
-      if (!hitT && !this.s2PendingTraveler) {
-        const chestY = Math.round(item.y - 34 * item.s);
-        const pulse = Math.sin(st * 6.5 + idx * 1.1) > 0;
-        this._drawDemoReticle(ctx, Math.round(item.x), chestY, pulse);
-      }
     }
 
     // Comic reaction on whichever traveler was tapped!
@@ -983,7 +988,7 @@ class ExplainerVideo {
 
   // SLIDE 3: 7 Pilots in 2 Crisp Rows Rapid-Fire Streak Wave + Lowered Bonus Banner
   _drawScene3SevenPilots(ctx, st) {
-    this._drawUpperHeading(ctx, '7 IN A ROW', null, '#ffd447', '#b8deff', {
+    this._drawUpperHeading(ctx, 'HIT 7 IN A ROW', null, '#ffd447', '#b8deff', {
       titleY: 102,
       titleScale: 3,
     });
