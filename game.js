@@ -613,22 +613,22 @@ class APARaiseTheStandardGame {
     let speed;
     let travelerType = TRAVELER_TYPES[this.spawnCount % TRAVELER_TYPES.length];
     if (isPilot) {
-      // Wide pilot speed variety: leisurely stroll -> brisk stride -> hurrying to gate!
+      // Wide pilot speed variety (+40% faster): leisurely stroll -> brisk stride -> hurrying to gate!
       const tier = Math.random();
-      if (tier < 0.28) speed = 24 + Math.random() * 14;       // Slow leisurely captain (24..38)
-      else if (tier < 0.72) speed = 44 + Math.random() * 22;  // Normal brisk walk (44..66)
-      else speed = 72 + Math.random() * 30;                   // Late-for-gate hustle (72..102)!
+      if (tier < 0.28) speed = 34 + Math.random() * 19;       // Leisurely captain (34..53)
+      else if (tier < 0.72) speed = 62 + Math.random() * 30;  // Brisk walk (62..92)
+      else speed = 100 + Math.random() * 42;                  // Late-for-gate hustle (100..142)!
     } else {
       if (Math.random() < 0.45) {
         travelerType = TRAVELER_TYPES[Math.floor(Math.random() * TRAVELER_TYPES.length)];
       }
-      // Varied traveler speeds — wheelchair travelers move fairly slow!
-      if (travelerType === 'wheelchair')      speed = 11 + Math.random() * 10; // Fairly slow gentle roll (11..21)
-      else if (travelerType === 'tourist')    speed = 16 + Math.random() * 22; // Leisurely wandering tourist (16..38)
-      else if (travelerType === 'stroller')   speed = 18 + Math.random() * 20; // Steady parent stroll (18..38)
-      else if (travelerType === 'phone')      speed = 18 + Math.random() * 44; // Slow scroll to distracted brisk (18..62)
-      else if (travelerType === 'coffee')     speed = 42 + Math.random() * 46; // Brisk commuter to power-walk (42..88)
-      else                                    speed = 64 + Math.random() * 54; // Suitcase jogger to full sprint (64..118)!
+      // Varied traveler speeds (+40% faster overall, wheelchairs still fairly slow!)
+      if (travelerType === 'wheelchair')      speed = 15 + Math.random() * 14; // Fairly slow gentle roll (15..29)
+      else if (travelerType === 'tourist')    speed = 22 + Math.random() * 31; // Wandering tourist (22..53)
+      else if (travelerType === 'stroller')   speed = 25 + Math.random() * 28; // Steady parent stroll (25..53)
+      else if (travelerType === 'phone')      speed = 25 + Math.random() * 62; // Scroll to distracted brisk (25..87)
+      else if (travelerType === 'coffee')     speed = 59 + Math.random() * 64; // Brisk commuter to power-walk (59..123)
+      else                                    speed = 90 + Math.random() * 75; // Suitcase jogger to full sprint (90..165)!
     }
 
     const scaleEst = isPilot ? LANES[laneIndex].scale * 1.05 : LANES[laneIndex].scale * 1.18;
@@ -1103,7 +1103,7 @@ class APARaiseTheStandardGame {
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0 && this.characters.length < 18) {
         this._spawnCharacter();
-        this.spawnTimer = (this.finalCallTriggered ? 0.22 : 0.30) + Math.random() * 0.16;
+        this.spawnTimer = (this.finalCallTriggered ? 0.17 : 0.23) + Math.random() * 0.12;
       }
 
       for (const ch of this.characters) {
