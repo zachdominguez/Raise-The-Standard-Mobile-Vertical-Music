@@ -405,6 +405,7 @@ class APARaiseTheStandardGame {
         if (done) {
           this.startRound();
         } else {
+          this._syncExplainerButton();
           this.audio.playStartCoin();
         }
       });
@@ -421,6 +422,16 @@ class APARaiseTheStandardGame {
         this.audio.unlock();
         this.returnToMenu();
       });
+    }
+  }
+
+  _syncExplainerButton() {
+    const btn = document.getElementById('btnSkipExplainer');
+    if (!btn) return;
+    const isStart = this.state === 'EXPLAINER' && this.explainer.slideIndex === 3;
+    const nextLabel = isStart ? 'START' : 'SKIP';
+    if (btn.textContent !== nextLabel) {
+      btn.textContent = nextLabel;
     }
   }
 
@@ -448,11 +459,13 @@ class APARaiseTheStandardGame {
       resultsMenu.classList.toggle('hidden', this.state !== 'RESULTS');
     }
     if (menuBtn) {
-      menuBtn.classList.toggle('hidden', this.state !== 'EXPLAINER');
+      const inGameplay = this.state === 'READY' || this.state === 'PLAYING';
+      menuBtn.classList.toggle('hidden', !inGameplay);
     }
     if (muteBtn) {
       muteBtn.classList.toggle('hidden', this.state !== 'INTRO');
     }
+    this._syncExplainerButton();
     this._canvasRect = null;
   }
 
@@ -633,7 +646,8 @@ class APARaiseTheStandardGame {
     const isPilot = currentPilots < 3 ? true : Math.random() < 0.36;
 
     let speed;
-    let travelerType = TRAVELER_TYPES[this.spawnCount % TRAVELER_TYPES.length];
+    const REGULAR_TRAVELERS = ['stroller', 'coffee', 'suitcase', 'phone', 'tourist'];
+    let travelerType = REGULAR_TRAVELERS[this.spawnCount % REGULAR_TRAVELERS.length];
     if (isPilot) {
       // Doubled pilot speeds (2x): leisurely -> brisk -> late-for-gate sprint!
       const tier = Math.random();
@@ -641,8 +655,13 @@ class APARaiseTheStandardGame {
       else if (tier < 0.72) speed = 124 + Math.random() * 60;  // Brisk walk (124..184)
       else speed = 200 + Math.random() * 84;                   // Late-for-gate hustle (200..284)!
     } else {
-      if (Math.random() < 0.45) {
-        travelerType = TRAVELER_TYPES[Math.floor(Math.random() * TRAVELER_TYPES.length)];
+      const activeWheelchairs = this.characters.filter(
+        (c) => c.alive && !c.isPilot && c.travelerType === 'wheelchair'
+      ).length;
+      if (activeWheelchairs === 0 && Math.random() < 0.055) {
+        travelerType = 'wheelchair';
+      } else if (Math.random() < 0.50) {
+        travelerType = REGULAR_TRAVELERS[Math.floor(Math.random() * REGULAR_TRAVELERS.length)];
       }
       // Consistent fixed speed per traveler type (2x faster overall; wheelchair moves slowly!)
       const TRAVELER_SPEEDS = {
@@ -1139,6 +1158,7 @@ class APARaiseTheStandardGame {
 
     if (this.state === 'EXPLAINER') {
       const done = this.explainer.update(dt);
+      this._syncExplainerButton();
       if (done) {
         this.startRound();
       }

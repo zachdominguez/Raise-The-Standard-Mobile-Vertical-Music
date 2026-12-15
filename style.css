@@ -203,17 +203,24 @@ button:focus-visible {
   pointer-events: none;
 }
 
-/* Remove Sound & Menu buttons completely during gameplay and on the Rank/Results screen */
-.arcade-cabinet[data-state="READY"] .cabinet-topbar,
-.arcade-cabinet[data-state="PLAYING"] .cabinet-topbar,
+/* Hide topbar completely on How To Play, Time Up, and Rank/Results screens */
+.arcade-cabinet[data-state="EXPLAINER"] .cabinet-topbar,
 .arcade-cabinet[data-state="TIMEUP"] .cabinet-topbar,
 .arcade-cabinet[data-state="RESULTS"] .cabinet-topbar {
   display: none !important;
 }
 
-/* Remove Sound button on How To Play screen */
-.arcade-cabinet[data-state="EXPLAINER"] #muteToggle {
+/* During gameplay (READY / PLAYING): show MENU button in top-left corner only, keep SOUND hidden */
+.arcade-cabinet[data-state="READY"] #muteToggle,
+.arcade-cabinet[data-state="PLAYING"] #muteToggle {
   display: none !important;
+}
+
+.arcade-cabinet[data-state="READY"] #menuToggle,
+.arcade-cabinet[data-state="PLAYING"] #menuToggle {
+  min-height: 32px;
+  padding: 0 9px;
+  font-size: 10px;
 }
 
 .topbar-left,

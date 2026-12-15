@@ -14,14 +14,14 @@ function px(ctx, x, y, w, h, c) {
 class IntroScreen {
   constructor(sprites) {
     this.sprites = sprites;
-    this.menuBg = new Image();
-    this.menuBgReady = false;
-    this.menuBg.onload = () => {
-      this.menuBgReady = true;
+    this.menuPilot = new Image();
+    this.menuPilotReady = false;
+    this.menuPilot.onload = () => {
+      this.menuPilotReady = true;
     };
-    this.menuBg.src = 'menu_bg.png?v=4';
-    if (this.menuBg.complete && this.menuBg.naturalWidth > 0) {
-      this.menuBgReady = true;
+    this.menuPilot.src = 'menu_pilot.png?v=1';
+    if (this.menuPilot.complete && this.menuPilot.naturalWidth > 0) {
+      this.menuPilotReady = true;
     }
 
     // Preload local Brush font so canvas renders it crisply immediately
@@ -34,16 +34,16 @@ class IntroScreen {
 
     this.time = 0;
 
-    // Pre-generate kinetic 1980s OVA manga speed-line pulses radiating across the vertical poster
+    // Pre-generate full-screen kinetic 1980s OVA manga speed-line pulses radiating fully behind the pilot
     this.speedLines = [];
-    for (let i = 0; i < 30; i++) {
-      const angle = (i / 30) * Math.PI * 2 + (Math.random() - 0.5) * 0.08;
+    for (let i = 0; i < 42; i++) {
+      const angle = (i / 42) * Math.PI * 2 + (Math.random() - 0.5) * 0.06;
       this.speedLines.push({
         angle,
-        dist: 36 + Math.random() * 120,
-        len: 70 + Math.random() * 160,
-        speed: 165 + Math.random() * 220,
-        width: Math.random() > 0.72 ? 2.0 : 1.0,
+        dist: Math.random() * 340,
+        len: 80 + Math.random() * 190,
+        speed: 175 + Math.random() * 240,
+        width: Math.random() > 0.68 ? 2.2 : 1.2,
         color: i % 4 === 0 ? '#ff6961' : i % 3 === 0 ? '#ffd447' : i % 2 === 0 ? '#5ce1ff' : '#ffffff',
       });
     }
@@ -56,25 +56,36 @@ class IntroScreen {
   draw(ctx) {
     const t = this.time;
 
-    // --- 1. Deep Vertical Arcade Space-to-Runway Backdrop ---
+    // --- 1. Full-Screen Deep Vertical Arcade Backdrop ---
     if (!this._bgGrad) {
       const bg = ctx.createLinearGradient(0, 0, 0, GAME_H);
       bg.addColorStop(0, '#050b1c');
-      bg.addColorStop(0.35, '#0b1838');
-      bg.addColorStop(0.75, '#09142e');
+      bg.addColorStop(0.32, '#0d1d45');
+      bg.addColorStop(0.68, '#091533');
       bg.addColorStop(1, '#040814');
       this._bgGrad = bg;
     }
     ctx.fillStyle = this._bgGrad;
     ctx.fillRect(0, 0, GAME_W, GAME_H);
 
-    // --- 2. Live Animated Speed-Line Energy Streaks ---
+    // Subtle radial energy glow centered behind the pilot
+    if (!this._radialGlow) {
+      const rg = ctx.createRadialGradient(GAME_W / 2, 278, 12, GAME_W / 2, 278, 220);
+      rg.addColorStop(0, 'rgba(42, 118, 232, 0.30)');
+      rg.addColorStop(0.5, 'rgba(20, 56, 138, 0.14)');
+      rg.addColorStop(1, 'rgba(5, 11, 28, 0)');
+      this._radialGlow = rg;
+    }
+    ctx.fillStyle = this._radialGlow;
+    ctx.fillRect(0, 0, GAME_W, GAME_H);
+
+    // --- 2. Fully Expanded Animated Speed-Line Energy Streaks Behind Pilot ---
     const focalX = GAME_W / 2;
-    const focalY = 232;
+    const focalY = 278;
     ctx.save();
     for (const sl of this.speedLines) {
-      const travel = (sl.dist + t * sl.speed) % 320;
-      const r0 = 58 + travel;
+      const travel = (sl.dist + t * sl.speed) % 380;
+      const r0 = 8 + travel;
       const r1 = r0 + sl.len;
       const x0 = focalX + Math.cos(sl.angle) * r0;
       const y0 = focalY + Math.sin(sl.angle) * r0;
@@ -82,7 +93,7 @@ class IntroScreen {
       const y1 = focalY + Math.sin(sl.angle) * r1;
 
       ctx.strokeStyle = sl.color;
-      ctx.globalAlpha = 0.14 + 0.13 * Math.sin(t * 7 + sl.angle * 3);
+      ctx.globalAlpha = 0.18 + 0.16 * Math.sin(t * 7 + sl.angle * 3);
       ctx.lineWidth = sl.width;
       ctx.beginPath();
       ctx.moveTo(x0, y0);
@@ -91,50 +102,13 @@ class IntroScreen {
     }
     ctx.restore();
 
-    // --- 3. Hero Retro-Anime Pilot Cropped Cleanly for Vertical 270x540 Portrait Poster ---
-    if (this.menuBgReady) {
-      const srcW = 226;
-      const srcH = 270;
+    // --- 3. Transparent Hero Retro-Anime Pilot Over Live Animated Background ---
+    if (this.menuPilotReady) {
       const dstW = 250;
       const dstH = 300;
       const dstX = Math.round((GAME_W - dstW) / 2); // 10
       const dstY = 148;
-
-      ctx.save();
-      ctx.drawImage(this.menuBg, 0, 0, srcW, srcH, dstX, dstY, dstW, dstH);
-
-      if (!this._leftEdgeFade) {
-        const lf = ctx.createLinearGradient(dstX, 0, dstX + 18, 0);
-        lf.addColorStop(0, '#071128');
-        lf.addColorStop(1, 'rgba(7, 17, 40, 0)');
-        this._leftEdgeFade = lf;
-
-        const rf = ctx.createLinearGradient(dstX + dstW - 22, 0, dstX + dstW, 0);
-        rf.addColorStop(0, 'rgba(7, 17, 40, 0)');
-        rf.addColorStop(1, '#071128');
-        this._rightEdgeFade = rf;
-
-        const tf = ctx.createLinearGradient(0, dstY, 0, dstY + 26);
-        tf.addColorStop(0, '#071128');
-        tf.addColorStop(1, 'rgba(7, 17, 40, 0)');
-        this._topEdgeFade = tf;
-
-        const bf = ctx.createLinearGradient(0, 366, 0, 460);
-        bf.addColorStop(0, 'rgba(5, 10, 24, 0)');
-        bf.addColorStop(0.55, 'rgba(5, 10, 24, 0.84)');
-        bf.addColorStop(1, '#050a18');
-        this._botEdgeFade = bf;
-      }
-
-      ctx.fillStyle = this._leftEdgeFade;
-      ctx.fillRect(dstX, dstY, 18, dstH);
-      ctx.fillStyle = this._rightEdgeFade;
-      ctx.fillRect(dstX + dstW - 22, dstY, 22, dstH);
-      ctx.fillStyle = this._topEdgeFade;
-      ctx.fillRect(dstX, dstY, dstW, 26);
-      ctx.fillStyle = this._botEdgeFade;
-      ctx.fillRect(0, 366, GAME_W, GAME_H - 366);
-      ctx.restore();
+      ctx.drawImage(this.menuPilot, dstX, dstY, dstW, dstH);
     }
 
     // --- 4. Animated 4-Point Anime Sparkles Mapped to Hero Pilot Details ---
@@ -156,11 +130,11 @@ class IntroScreen {
     // --- 5. Clean Top Title Lockup (Simplified & Bold for Vertical Screen) ---
     const cx = GAME_W / 2;
 
-    // Subtle dark scrim behind top lockup for crisp contrast
+    // Subtle dark scrim behind top lockup for crisp contrast while keeping speed lines visible
     if (!this._topScrim) {
       const ts = ctx.createLinearGradient(0, 0, 0, 146);
-      ts.addColorStop(0, 'rgba(4, 9, 22, 0.88)');
-      ts.addColorStop(0.75, 'rgba(4, 9, 22, 0.55)');
+      ts.addColorStop(0, 'rgba(4, 9, 22, 0.72)');
+      ts.addColorStop(0.75, 'rgba(4, 9, 22, 0.36)');
       ts.addColorStop(1, 'rgba(4, 9, 22, 0)');
       this._topScrim = ts;
     }
@@ -316,8 +290,6 @@ class ExplainerVideo {
     this.sprites = sprites;
     this.audio = audio;
     this.s0Dur = 1.1;   // Centered "HOW TO PLAY" intro card
-    this.s2Dur = 2.05;  // Slide 2: Avoid travelers (2 rows of 3, coffee hit)
-    this.s3Dur = 3.4;   // Slide 3: 7-pilot rapid streak wave + Raise the Standard!
     this.slideIndex = 0;
     this.slideTime = 0;
     this.fired = new Set();
@@ -325,17 +297,24 @@ class ExplainerVideo {
     this.s1Throws = [];
     this.s1HitCount = 0;
     this.s1CompleteTimer = 0;
+    this.s2Travelers = [];
+    this.s2Throws = [];
+    this.s2HitTraveler = null;
+    this.s2PendingTraveler = null;
+    this.s2HitAge = 0;
     this._resetScene1();
+    this._resetScene2();
   }
 
   _resetScene1() {
     this.s1Pilots = [
       {
         id: 0,
+        range: 'far',
         label: '+125 FAR!',
         color: '#ffe552',
         x: 78,
-        y: 226,
+        y: 238,
         dir: 1,
         speed: 44,
         scale: 0.72,
@@ -349,10 +328,11 @@ class ExplainerVideo {
       },
       {
         id: 1,
+        range: 'mid',
         label: '+100',
         color: '#6eff8e',
         x: 192,
-        y: 334,
+        y: 344,
         dir: -1,
         speed: 52,
         scale: 0.96,
@@ -366,10 +346,11 @@ class ExplainerVideo {
       },
       {
         id: 2,
+        range: 'close',
         label: '+50',
         color: '#80f4ff',
         x: 86,
-        y: 448,
+        y: 454,
         dir: 1,
         speed: 58,
         scale: 1.20,
@@ -387,11 +368,29 @@ class ExplainerVideo {
     this.s1CompleteTimer = 0;
   }
 
+  _resetScene2() {
+    this.s2Travelers = [
+      // Back row
+      { id: 0, key: 'stroller',   x: 54,  y: 306, s: 0.86, bubble: 'WAHHH!',     bubbleColor: '#0d6eb8', shrink: 0.48, loft: 24 },
+      { id: 1, key: 'tourist',    x: 135, y: 306, s: 0.86, bubble: 'MY CAMERA!', bubbleColor: '#c91e1e', shrink: 0.48, loft: 24 },
+      { id: 2, key: 'wheelchair', x: 214, y: 306, s: 0.86, bubble: 'WATCH IT!',  bubbleColor: '#c91e1e', shrink: 0.48, loft: 24 },
+      // Front row
+      { id: 3, key: 'suitcase',   x: 52,  y: 424, s: 1.12, bubble: 'MY BAG!',    bubbleColor: '#c91e1e', shrink: 0.34, loft: 16 },
+      { id: 4, key: 'coffee',     x: 135, y: 424, s: 1.12, bubble: 'MY COFFEE!', bubbleColor: '#c91e1e', shrink: 0.34, loft: 16 },
+      { id: 5, key: 'phone',      x: 218, y: 424, s: 1.12, bubble: 'HEY!',       bubbleColor: '#c91e1e', shrink: 0.34, loft: 16 },
+    ];
+    this.s2Throws = [];
+    this.s2HitTraveler = null;
+    this.s2PendingTraveler = null;
+    this.s2HitAge = 0;
+  }
+
   reset() {
     this.slideIndex = 0;
     this.slideTime = 0;
     this.fired.clear();
     this._resetScene1();
+    this._resetScene2();
   }
 
   _goToSlide(idx) {
@@ -399,6 +398,8 @@ class ExplainerVideo {
     this.slideTime = 0;
     if (idx === 1) {
       this._resetScene1();
+    } else if (idx === 2) {
+      this._resetScene2();
     }
   }
 
@@ -414,58 +415,124 @@ class ExplainerVideo {
   }
 
   handleTap(tx, ty) {
-    if (this.slideIndex !== 1) return false;
-    if (this.s1HitCount >= this.s1Pilots.length) return false;
+    // --- SLIDE 1: Tap all 3 pilots ---
+    if (this.slideIndex === 1) {
+      if (this.s1HitCount >= this.s1Pilots.length) return false;
 
-    // Find matching unhit pilot (check front-to-back so closer pilots take priority)
-    let matched = null;
-    let bestDist = Infinity;
-    for (let i = this.s1Pilots.length - 1; i >= 0; i--) {
-      const p = this.s1Pilots[i];
-      if (p.hit || p.pendingHit) continue;
-      const hitHalfW = Math.max(28, 26 * p.scale);
-      const topY = p.y - 68 * p.scale - 14;
-      const botY = p.y + 16;
-      const dx = Math.abs(tx - p.x);
-      if (dx <= hitHalfW && ty >= topY && ty <= botY) {
-        const chestY = p.y - 34 * p.scale;
-        const dist = Math.hypot(tx - p.x, ty - chestY);
-        if (dist < bestDist) {
-          bestDist = dist;
-          matched = p;
+      let matched = null;
+      let bestDist = Infinity;
+      for (let i = this.s1Pilots.length - 1; i >= 0; i--) {
+        const p = this.s1Pilots[i];
+        if (p.hit || p.pendingHit) continue;
+        const hitHalfW = Math.max(28, 26 * p.scale);
+        const topY = p.y - 68 * p.scale - 14;
+        const botY = p.y + 16;
+        const dx = Math.abs(tx - p.x);
+        if (dx <= hitHalfW && ty >= topY && ty <= botY) {
+          const chestY = p.y - 34 * p.scale;
+          const dist = Math.hypot(tx - p.x, ty - chestY);
+          if (dist < bestDist) {
+            bestDist = dist;
+            matched = p;
+          }
         }
       }
+
+      if (matched) {
+        matched.pendingHit = true;
+        // Voiceover "Aim Far to Score Big" activates when mid-range or far-range pilot is tapped!
+        if (matched.range === 'mid' || matched.range === 'far') {
+          this._once('s1_aim_far_vo', () => {
+            this.audio.speak('Aim far to score big!', {
+              rate: 1.18,
+              pitch: 1.08,
+              priority: true,
+            });
+          });
+        }
+        this.s1Throws.push({
+          startX: tx,
+          targetX: matched.x,
+          targetY: Math.round(matched.y - 35 * matched.scale),
+          pilot: matched,
+          age: 0,
+          dur: 0.18,
+          shrink: matched.shrink,
+          loft: matched.loft,
+          done: false,
+        });
+      } else {
+        this.s1Throws.push({
+          startX: tx,
+          targetX: tx,
+          targetY: Math.max(96, Math.min(490, ty)),
+          pilot: null,
+          age: 0,
+          dur: 0.22,
+          shrink: 0.42,
+          loft: 18,
+          done: false,
+        });
+      }
+
+      this.audio.playThrow();
+      return Boolean(matched);
     }
 
-    if (matched) {
-      matched.pendingHit = true;
-      this.s1Throws.push({
-        startX: tx,
-        targetX: matched.x,
-        targetY: Math.round(matched.y - 35 * matched.scale),
-        pilot: matched,
-        age: 0,
-        dur: 0.18,
-        shrink: matched.shrink,
-        loft: matched.loft,
-        done: false,
-      });
-    } else {
-      this.s1Throws.push({
-        startX: tx,
-        targetX: tx,
-        targetY: Math.max(96, Math.min(490, ty)),
-        pilot: null,
-        age: 0,
-        dur: 0.22,
-        shrink: 0.42,
-        loft: 18,
-        done: false,
-      });
+    // --- SLIDE 2: Tap 1 traveler to see them react, then advance! ---
+    if (this.slideIndex === 2) {
+      if (this.s2HitTraveler || this.s2PendingTraveler) return false;
+
+      let matched = null;
+      let bestDist = Infinity;
+      for (let i = this.s2Travelers.length - 1; i >= 0; i--) {
+        const tr = this.s2Travelers[i];
+        const hitHalfW = Math.max(30, 28 * tr.s);
+        const topY = tr.y - 68 * tr.s - 14;
+        const botY = tr.y + 18;
+        const dx = Math.abs(tx - tr.x);
+        if (dx <= hitHalfW && ty >= topY && ty <= botY) {
+          const chestY = tr.y - 34 * tr.s;
+          const dist = Math.hypot(tx - tr.x, ty - chestY);
+          if (dist < bestDist) {
+            bestDist = dist;
+            matched = tr;
+          }
+        }
+      }
+
+      if (matched) {
+        this.s2PendingTraveler = matched;
+        this.s2Throws.push({
+          startX: tx,
+          targetX: matched.x,
+          targetY: Math.round(matched.y - 34 * matched.s),
+          traveler: matched,
+          age: 0,
+          dur: 0.18,
+          shrink: matched.shrink,
+          loft: matched.loft,
+          done: false,
+        });
+      } else {
+        this.s2Throws.push({
+          startX: tx,
+          targetX: tx,
+          targetY: Math.max(120, Math.min(490, ty)),
+          traveler: null,
+          age: 0,
+          dur: 0.22,
+          shrink: 0.40,
+          loft: 18,
+          done: false,
+        });
+      }
+
+      this.audio.playThrow();
+      return Boolean(matched);
     }
 
-    this.audio.playThrow();
-    return Boolean(matched);
+    return false;
   }
 
   _once(key, fn) {
@@ -496,11 +563,6 @@ class ExplainerVideo {
           rate: 1.22,
           pitch: 1.06,
           priority: true,
-        });
-        this.audio.speak('Aim far to score big.', {
-          rate: 1.20,
-          pitch: 1.08,
-          priority: false,
         });
       });
 
@@ -544,7 +606,7 @@ class ExplainerVideo {
       // Automatically advance to Slide 2 once all 3 pilots have been tapped!
       if (this.s1HitCount >= this.s1Pilots.length) {
         this.s1CompleteTimer += dt;
-        if (this.s1CompleteTimer >= 0.75) {
+        if (this.s1CompleteTimer >= 0.85) {
           this._goToSlide(2);
         }
       }
@@ -552,7 +614,6 @@ class ExplainerVideo {
     }
 
     if (this.slideIndex === 2) {
-      const st2 = this.slideTime;
       this._once('s2_voice', () => {
         this.audio.speak('Avoid hitting travelers!', {
           rate: 1.24,
@@ -560,10 +621,29 @@ class ExplainerVideo {
           priority: true,
         });
       });
-      if (st2 >= 0.24) this._once('s2_throw_1', () => this.audio.playThrow());
-      if (st2 >= 0.48) this._once('s2_hit_1', () => this.audio.playTravelerHit('coffee'));
-      if (st2 >= this.s2Dur) {
-        this._goToSlide(3);
+
+      for (const thr of this.s2Throws) {
+        thr.age += dt;
+        if (thr.age >= thr.dur && !thr.done) {
+          thr.done = true;
+          if (thr.traveler && !this.s2HitTraveler) {
+            this.s2HitTraveler = thr.traveler;
+            this.s2PendingTraveler = null;
+            this.s2HitAge = 0;
+            this.audio.playTravelerHit(thr.traveler.key);
+          } else if (!thr.traveler) {
+            this.audio.playMiss();
+          }
+        }
+      }
+      this.s2Throws = this.s2Throws.filter((thr) => !thr.done);
+
+      // Wait briefly for the tapped traveler's reaction, then advance to Slide 3!
+      if (this.s2HitTraveler) {
+        this.s2HitAge += dt;
+        if (this.s2HitAge >= 1.25) {
+          this._goToSlide(3);
+        }
       }
       return false;
     }
@@ -586,7 +666,8 @@ class ExplainerVideo {
       if (st3 >= 0.18 + 6 * 0.16) {
         this._once('s3_fanfare', () => this.audio.playRaiseTheStandardFanfare());
       }
-      return st3 >= this.s3Dur;
+      // Hold on Slide 3 so player presses START when ready!
+      return false;
     }
 
     return true;
@@ -648,26 +729,36 @@ class ExplainerVideo {
     ctx.restore();
   }
 
-  // Simplified 2-Line Upper Heading for Vertical Screen
-  _drawUpperHeading(ctx, title, subtitle, color, subColor = '#b8deff') {
-    drawPixelText(ctx, title, GAME_W / 2 + 1, 66, {
-      scale: 2,
+  // Enlarged, Lowered Crisp Pixel Heading (auto-fits horizontal width cleanly inside 270px!)
+  _drawScaledPixelLine(ctx, text, cx, y, scale, color, maxW = 256) {
+    const rawW = text.length * 6 * scale;
+    const sx = rawW > maxW ? maxW / rawW : 1;
+    ctx.save();
+    ctx.translate(cx, y);
+    if (sx < 1) ctx.scale(sx, 1);
+    drawPixelText(ctx, text, 2, 2, {
+      scale,
       color: '#040914',
       align: 'center',
     });
-    drawPixelText(ctx, title, GAME_W / 2, 64, {
-      scale: 2,
+    drawPixelText(ctx, text, 0, 0, {
+      scale,
       color,
       outline: '#040914',
       align: 'center',
     });
+    ctx.restore();
+  }
+
+  _drawUpperHeading(ctx, title, subtitle, color, subColor = '#b8deff', opts = {}) {
+    const titleY = opts.titleY !== undefined ? opts.titleY : 104;
+    const titleScale = opts.titleScale || 3;
+    const subY = opts.subY !== undefined ? opts.subY : titleY + titleScale * 7 + 8;
+    const subScale = opts.subScale || 2;
+
+    this._drawScaledPixelLine(ctx, title, GAME_W / 2, titleY, titleScale, color, 256);
     if (subtitle) {
-      drawPixelText(ctx, subtitle, GAME_W / 2, 86, {
-        scale: 1,
-        color: subColor,
-        outline: '#040914',
-        align: 'center',
-      });
+      this._drawScaledPixelLine(ctx, subtitle, GAME_W / 2, subY, subScale, subColor, 256);
     }
   }
 
@@ -728,7 +819,12 @@ class ExplainerVideo {
         ? 'TAP ALL 3 TO CONTINUE'
         : `${remaining} PILOT${remaining > 1 ? 'S' : ''} LEFT!`;
     const subCol = remaining === 0 ? '#6eff8e' : '#b8deff';
-    this._drawUpperHeading(ctx, 'TAP THE PILOTS!', subText, '#ffd447', subCol);
+    this._drawUpperHeading(ctx, 'TAP THE PILOTS!', subText, '#ffd447', subCol, {
+      titleY: 102,
+      titleScale: 3,
+      subY: 132,
+      subScale: 2,
+    });
 
     // Draw all 3 pilots back-to-front (Far -> Mid -> Close)
     for (const p of this.s1Pilots) {
@@ -749,7 +845,7 @@ class ExplainerVideo {
         hitFlash
       );
 
-      // Pulsing tap target indicator on unhit pilots so players immediately see they are tappable
+      // Pulsing tap target indicator on unhit pilots
       if (!p.hit && !p.pendingHit) {
         const chestY = Math.round(p.y - 34 * p.scale);
         const pulse = Math.sin(st * 7 + p.id * 2.1) > 0;
@@ -796,40 +892,30 @@ class ExplainerVideo {
     }
   }
 
-  // SLIDE 2: 6 Enlarged Travelers in 2 Clean Vertical Rows — Coffee Hit Demo!
+  // SLIDE 2: Interactive "AVOID TRAVELERS!" — Tap 1 Traveler to See Reaction & Advance!
   _drawScene2Travelers(ctx, st) {
-    this._drawUpperHeading(ctx, 'AVOID TRAVELERS!', '-50 POINTS & BREAKS STREAK', '#ff6e66', '#ffb8b3');
+    this._drawUpperHeading(ctx, 'AVOID TRAVELERS!', null, '#ff6e66', '#ffb8b3', {
+      titleY: 112,
+      titleScale: 3,
+    });
 
-    const throwStart = 0.24;
-    const hitTime = 0.48;
-    const isHit = st >= hitTime;
     const phase = Math.floor(st * 9) % 4;
+    const hitT = this.s2HitTraveler;
+    const hitAge = this.s2HitAge;
+    let hitDh = 64;
 
-    const lineup = [
-      // Back row
-      { key: 'stroller',   x: 54,  y: 306, s: 0.86 },
-      { key: 'tourist',    x: 135, y: 306, s: 0.86 },
-      { key: 'wheelchair', x: 214, y: 306, s: 0.86 },
-      // Front row
-      { key: 'suitcase',   x: 52,  y: 424, s: 1.12 },
-      { key: 'coffee',     x: 135, y: 424, s: 1.12 },
-      { key: 'phone',      x: 218, y: 424, s: 1.12 },
-    ];
-
-    let coffeeDh = 64;
-    for (let idx = 0; idx < lineup.length; idx++) {
-      const item = lineup[idx];
+    for (let idx = 0; idx < this.s2Travelers.length; idx++) {
+      const item = this.s2Travelers[idx];
       const sheet = this.sprites.travelers[item.key];
-      const isCoffeeHit = item.key === 'coffee' && isHit;
-      const hitAge = st - hitTime;
-      const hop = isCoffeeHit && hitAge < 0.28 ? -Math.sin((hitAge / 0.28) * Math.PI) * 14 : 0;
-      const hitFlash = isCoffeeHit && hitAge < 0.28 && Math.floor(hitAge * 28) % 2 === 0;
+      const isThisHit = hitT && hitT.id === item.id;
+      const hop = isThisHit && hitAge < 0.28 ? -Math.sin((hitAge / 0.28) * Math.PI) * 14 : 0;
+      const hitFlash = isThisHit && hitAge < 0.28 && Math.floor(hitAge * 28) % 2 === 0;
       const walkPhase = (phase + idx) % 4;
 
       const { dh } = this._drawDemoChar(
         ctx,
-        isCoffeeHit ? sheet.hit : sheet.walk,
-        isCoffeeHit ? phase : walkPhase,
+        isThisHit ? sheet.hit : sheet.walk,
+        isThisHit ? phase : walkPhase,
         item.x,
         item.y + hop,
         item.s,
@@ -837,29 +923,35 @@ class ExplainerVideo {
         false,
         hitFlash
       );
-      if (item.key === 'coffee') coffeeDh = dh;
+      if (isThisHit) hitDh = dh;
+
+      // Subtle pulsing target reticles while waiting for the player to tap a traveler
+      if (!hitT && !this.s2PendingTraveler) {
+        const chestY = Math.round(item.y - 34 * item.s);
+        const pulse = Math.sin(st * 6.5 + idx * 1.1) > 0;
+        this._drawDemoReticle(ctx, Math.round(item.x), chestY, pulse);
+      }
     }
 
-    const coffeeX = 135;
-    const coffeeY = 424;
-    const coffeeChestY = Math.round(coffeeY - 34 * 1.12);
+    // Comic reaction on whichever traveler was tapped!
+    if (hitT) {
+      if (hitT.key === 'coffee') {
+        px(ctx, hitT.x + 6, hitT.y - 2, 26, 4, '#542c11');
+        px(ctx, hitT.x + 10, hitT.y - 3, 18, 3, '#7a421b');
+        px(ctx, hitT.x + 28, hitT.y - 4, 6, 4, '#ffffff');
+        px(ctx, hitT.x + 30, hitT.y - 4, 2, 4, '#228c4e');
+      }
 
-    if (isHit) {
-      const popAge = st - hitTime;
-      px(ctx, coffeeX + 6, coffeeY - 2, 26, 4, '#542c11');
-      px(ctx, coffeeX + 10, coffeeY - 3, 18, 3, '#7a421b');
-      px(ctx, coffeeX + 28, coffeeY - 4, 6, 4, '#ffffff');
-      px(ctx, coffeeX + 30, coffeeY - 4, 2, 4, '#228c4e');
-
-      const bText = 'MY COFFEE!';
+      const bText = hitT.bubble;
       const bw = bText.length * 6 + 10;
-      const bubbleY = Math.round(coffeeY - coffeeDh - 16 + Math.sin(popAge * 18) * 2);
-      px(ctx, coffeeX - Math.round(bw / 2) - 1, bubbleY - 1, bw + 2, 13, '#0c1220');
-      px(ctx, coffeeX - Math.round(bw / 2), bubbleY, bw, 11, '#ffffff');
-      drawPixelText(ctx, bText, coffeeX, bubbleY + 2, { scale: 1, color: '#c91e1e', align: 'center' });
+      const bx = Math.max(Math.ceil(bw / 2) + 4, Math.min(GAME_W - Math.ceil(bw / 2) - 4, hitT.x));
+      const bubbleY = Math.round(hitT.y - hitDh - 16 + Math.sin(hitAge * 18) * 2);
+      px(ctx, bx - Math.round(bw / 2) - 1, bubbleY - 1, bw + 2, 13, '#0c1220');
+      px(ctx, bx - Math.round(bw / 2), bubbleY, bw, 11, '#ffffff');
+      drawPixelText(ctx, bText, bx, bubbleY + 2, { scale: 1, color: hitT.bubbleColor, align: 'center' });
 
-      if (popAge < 1.35) {
-        drawPixelText(ctx, '-50', coffeeX, Math.round(bubbleY - 19 - Math.min(12, popAge * 16)), {
+      if (hitAge < 1.2) {
+        drawPixelText(ctx, '-50', bx, Math.round(bubbleY - 19 - Math.min(12, hitAge * 16)), {
           scale: 2,
           color: '#ff4f47',
           outline: '#060c1c',
@@ -868,39 +960,44 @@ class ExplainerVideo {
       }
     }
 
-    if (st >= throwStart && st < hitTime) {
-      const prog = (st - throwStart) / (hitTime - throwStart);
+    // Flying lanyards launched by player taps
+    for (const thr of this.s2Throws) {
+      const prog = Math.min(1, thr.age / thr.dur);
       const persp = 1 - Math.pow(1 - prog, 2.0);
-      const ly = Math.round(544 + (coffeeChestY - 544) * persp - Math.sin(prog * Math.PI) * 16);
-      const lScale = Math.max(0.48, 1.24 * (1 - prog * 0.35));
-      const spin = this.sprites.lanyardSpin[Math.floor(st * 38) % 8];
+      const lx = Math.round(thr.startX + (thr.targetX - thr.startX) * prog);
+      const ly = Math.round(544 + (thr.targetY - 544) * persp - Math.sin(prog * Math.PI) * thr.loft);
+      const lScale = Math.max(0.42, 1.24 * (1 - prog * thr.shrink));
+      const spin = this.sprites.lanyardSpin[Math.floor((st + thr.age) * 38) % 8];
       const lw = Math.round(spin.width * lScale);
       const lh = Math.round(spin.height * lScale);
-      ctx.drawImage(spin, coffeeX - Math.round(lw / 2), ly - Math.round(lh / 2), lw, lh);
+      ctx.drawImage(spin, lx - Math.round(lw / 2), ly - Math.round(lh / 2), lw, lh);
     }
 
-    if (isHit && st - hitTime < 0.34) {
-      const a = (1 - (st - hitTime) / 0.34) * 0.45;
+    if (hitT && hitAge < 0.34) {
+      const a = (1 - hitAge / 0.34) * 0.45;
       ctx.strokeStyle = `rgba(255, 38, 30, ${a})`;
       ctx.lineWidth = 12;
       ctx.strokeRect(0, 0, GAME_W, GAME_H);
     }
   }
 
-  // SLIDE 3: 7 Pilots in 2 Crisp Rows Rapid-Fire Streak Wave + Compact Celebration Box
+  // SLIDE 3: 7 Pilots in 2 Crisp Rows Rapid-Fire Streak Wave + Lowered Bonus Banner
   _drawScene3SevenPilots(ctx, st) {
-    this._drawUpperHeading(ctx, '7 IN A ROW!', 'TAG 7 PILOTS FOR BONUS', '#ffd447');
+    this._drawUpperHeading(ctx, '7 IN A ROW', null, '#ffd447', '#b8deff', {
+      titleY: 102,
+      titleScale: 3,
+    });
 
     const formation = [
       // Back row (3 pilots)
-      { x: 64,  y: 306, s: 0.84 },
-      { x: 135, y: 306, s: 0.84 },
-      { x: 206, y: 306, s: 0.84 },
+      { x: 64,  y: 312, s: 0.84 },
+      { x: 135, y: 312, s: 0.84 },
+      { x: 206, y: 312, s: 0.84 },
       // Front row (4 pilots)
-      { x: 42,  y: 422, s: 0.98 },
-      { x: 104, y: 422, s: 0.98 },
-      { x: 166, y: 422, s: 0.98 },
-      { x: 228, y: 422, s: 0.98 },
+      { x: 42,  y: 428, s: 0.98 },
+      { x: 104, y: 428, s: 0.98 },
+      { x: 166, y: 428, s: 0.98 },
+      { x: 228, y: 428, s: 0.98 },
     ];
 
     const phase = Math.floor(st * 11) % 4;
@@ -962,12 +1059,13 @@ class ExplainerVideo {
       }
     }
 
+    // Lowered "RAISE THE STANDARD!" Bonus Banner sitting cleanly above the cheering pilots
     if (st >= allHitTime) {
       const flash = Math.floor(st * 12) % 2 === 0;
       const boxW = 248;
       const boxH = 58;
       const boxX = Math.round((GAME_W - boxW) / 2);
-      const boxY = 104;
+      const boxY = 164;
 
       px(ctx, boxX, boxY, boxW, boxH, 'rgba(12, 28, 69, 0.94)');
       px(ctx, boxX, boxY, boxW, 3, flash ? '#e32e24' : '#1c55b8');

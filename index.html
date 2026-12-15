@@ -9,8 +9,8 @@
   <meta name="theme-color" content="#070f24" />
   <title>Raise the Standard: Lanyard Launch</title>
   <meta name="description" content="Play Raise the Standard: Lanyard Launch — a full-screen vertical 1-hand retro arcade game." />
-  <link rel="preload" as="image" href="menu_bg.png?v=4" />
-  <link rel="stylesheet" href="style.css?v=10" />
+  <link rel="preload" as="image" href="menu_pilot.png?v=1" />
+  <link rel="stylesheet" href="style.css?v=11" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='10,0 100,49 9,100 75.5,49' fill='%23ec1c24'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -24,7 +24,7 @@
             <div class="crt-vignette" aria-hidden="true"></div>
           </div>
 
-          <!-- Top Utility Controls (Hidden completely during Gameplay!) -->
+          <!-- Top Utility Controls (MENU during gameplay only; SOUND on Main Menu only) -->
           <header class="cabinet-topbar" id="cabinetTopbar" aria-label="Game Controls">
             <div class="topbar-left">
               <button id="menuToggle" class="topbar-btn hidden" type="button" aria-label="Return to Main Menu">MENU</button>
@@ -41,7 +41,7 @@
             <div class="menu-meta-row" id="menuHiScore" aria-live="polite"></div>
           </div>
 
-          <!-- Animated Explainer Skip Control -->
+          <!-- Animated Explainer Skip / Start Control -->
           <div class="explainer-overlay hidden" id="explainerOverlay" role="region" aria-label="How To Play Controls">
             <button id="btnSkipExplainer" class="skip-video-btn" type="button">SKIP</button>
           </div>
@@ -59,7 +59,7 @@
   <script src="sprites.js?v=15"></script>
   <script src="audio.js?v=10"></script>
   <script src="entities.js?v=13"></script>
-  <script src="intro.js?v=31"></script>
-  <script src="game.js?v=22"></script>
+  <script src="intro.js?v=32"></script>
+  <script src="game.js?v=23"></script>
 </body>
 </html>
