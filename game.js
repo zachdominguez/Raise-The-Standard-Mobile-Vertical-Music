@@ -134,6 +134,7 @@ class APARaiseTheStandardGame {
     this._bindControls();
     this._bindViewportAndLifecycle();
     this._syncMenus();
+    this.audio.startMenuMusic();
     this._lastTime = performance.now();
     this._rafId = requestAnimationFrame(this._boundLoop);
   }
@@ -504,6 +505,7 @@ class APARaiseTheStandardGame {
   startExplainer() {
     this.audio.unlock();
     this.audio.stopBGM();
+    this.audio.stopMenuMusic();
     this.audio.stopAirportAmbience();
     this.hasSeenExplainer = true;
     this.explainer.reset();
@@ -521,6 +523,7 @@ class APARaiseTheStandardGame {
     this.state = 'INTRO';
     this.stateTimer = 0;
     this._syncMenus();
+    this.audio.startMenuMusic();
   }
 
   _toggleMute(forceState) {
@@ -565,6 +568,7 @@ class APARaiseTheStandardGame {
 
   startRound() {
     this.audio.ensureInit();
+    this.audio.stopMenuMusic();
     this.audio.playStartCoin();
 
     this.hasSeenExplainer = true;
@@ -1111,13 +1115,13 @@ class APARaiseTheStandardGame {
     this.travelersHit++;
     this.streak = 0;
     this.streakPips = 0;
-    this.score = Math.max(0, this.score - 50);
+    this.score = Math.max(0, this.score - 150);
 
     this.redFlash = 0.34;
     this.screenShake = isWheelchairSecondHit ? 0.28 : 0.22;
 
     const ts = traveler.getScale();
-    this.popups.push(new FloatingPopup('-50', traveler.x, traveler.y - 54 * ts, '#ff5952', 1));
+    this.popups.push(new FloatingPopup('-150', traveler.x, traveler.y - 54 * ts, '#ff5952', 1));
 
     if (isWheelchairSecondHit) {
       this.audio.playWheelchairSecondHit();
@@ -1375,6 +1379,7 @@ class APARaiseTheStandardGame {
         this.tallyStepTimer = 0;
         this.audio.stopAirportAmbience();
         this._syncMenus();
+        this.audio.startMenuMusic();
       }
       return;
     }
@@ -1755,12 +1760,12 @@ class APARaiseTheStandardGame {
   // ==========================================================================
 
   _getAviationRank() {
-    if (this.score >= 3200) return { id: 'captain',           title: 'CAPTAIN',           color: '#ffd447' };
-    if (this.score >= 3000) return { id: 'check_airman',      title: 'CHECK AIRMAN',      color: '#52e5ff' };
-    if (this.score >= 2700) return { id: 'first_officer',     title: 'FIRST OFFICER',     color: '#6eff8e' };
-    if (this.score >= 2100) return { id: 'turbulence_dodger', title: 'TURBULENCE DODGER', color: '#c29eff' };
-    if (this.score >= 1400) return { id: 'sim_trainee',       title: 'SIM TRAINEE',       color: '#78d4ff' };
-    if (this.score >= 400)  return { id: 'tarmac_wand',       title: 'WAND WIGGLER',      color: '#ff9e59' };
+    if (this.score >= 3900) return { id: 'captain',           title: 'CAPTAIN',           color: '#ffd447' };
+    if (this.score >= 3600) return { id: 'check_airman',      title: 'CHECK AIRMAN',      color: '#52e5ff' };
+    if (this.score >= 3200) return { id: 'first_officer',     title: 'FIRST OFFICER',     color: '#6eff8e' };
+    if (this.score >= 2400) return { id: 'turbulence_dodger', title: 'TURBULENCE DODGER', color: '#c29eff' };
+    if (this.score >= 1600) return { id: 'sim_trainee',       title: 'SIM TRAINEE',       color: '#78d4ff' };
+    if (this.score >= 1000) return { id: 'tarmac_wand',       title: 'WAND WIGGLER',      color: '#ff9e59' };
     return                         { id: 'lost_carry_on',     title: 'LOST CARRY-ON',     color: '#d0dced' };
   }
 
@@ -1859,7 +1864,7 @@ class APARaiseTheStandardGame {
 
     const rows = [
       { label: 'PILOTS',       val: `${this.pilotsHit} (+${this.pilotPoints})`, col: '#6eff8e' },
-      { label: 'TRAVELERS',    val: `${this.travelersHit} (-${this.travelersHit * 50})`, col: this.travelersHit > 0 ? '#ff6961' : '#8ab8ff' },
+      { label: 'TRAVELERS',    val: `${this.travelersHit} (-${this.travelersHit * 150})`, col: this.travelersHit > 0 ? '#ff6961' : '#8ab8ff' },
       { label: 'STREAK BONUS', val: `${this.rtsBonuses} (+${this.rtsBonuses * 250})`, col: '#ffd447' },
       { label: 'ACCURACY',     val: `${acc}%  MAX ${this.bestStreak}`, col: '#78d4ff' },
     ];

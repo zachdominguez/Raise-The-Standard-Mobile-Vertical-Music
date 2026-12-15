@@ -981,7 +981,7 @@ class ExplainerVideo {
       drawPixelText(ctx, bText, bx, bubbleY + 2, { scale: 1, color: hitT.bubbleColor, align: 'center' });
 
       if (hitAge < 1.2) {
-        drawPixelText(ctx, '-50', bx, Math.round(bubbleY - 19 - Math.min(12, hitAge * 16)), {
+        drawPixelText(ctx, '-150', bx, Math.round(bubbleY - 19 - Math.min(12, hitAge * 16)), {
           scale: 2,
           color: '#ff4f47',
           outline: '#060c1c',

@@ -11,10 +11,12 @@ class ArcadeAudio {
     this.ctx = null;
     this.masterGain = null;
     this.bgmGain = null;
+    this.menuMusicGain = null;
     this.ambienceGain = null;
     this.sfxGain = null;
     this.paGain = null;
     this.noiseBuffer = null;
+    this.guitarDriveCurve = null;
 
     this.muted = false;
     this.volume = 0.8;
@@ -22,13 +24,21 @@ class ArcadeAudio {
     this.unlocked = false;
     this._autoUnlockBound = false;
 
-    // BGM sequencer state
+    // Gameplay BGM sequencer state
     this.bgmRunning = false;
     this.bgmTimer = null;
     this.bgmStep = 0;
     this.nextNoteTime = 0;
     this.bpm = 144;
     this.hurryMode = false;
+
+    // Main Menu & Rank Screen Anthem state (Top Gun-inspired 80s synth-rock!)
+    this.menuMusicDesired = false;
+    this.menuMusicRunning = false;
+    this.menuMusicTimer = null;
+    this.menuStep = 0;
+    this.nextMenuNoteTime = 0;
+    this.menuBpm = 114;
 
     // Airport ambience state
     this.ambienceNodes = [];
@@ -81,7 +91,11 @@ class ArcadeAudio {
     if (!this.ctx) return;
 
     if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
-      this.ctx.resume().catch(() => {});
+      this.ctx.resume().then(() => {
+        if (this.menuMusicDesired && !this.menuMusicRunning) {
+          this._beginMenuMusicLoop();
+        }
+      }).catch(() => {});
     }
 
     // Play a 1-sample silent buffer synchronously inside the user gesture to unlock iOS Safari
@@ -94,6 +108,10 @@ class ArcadeAudio {
         src.start(0);
         this.unlocked = true;
       } catch (_) {}
+    }
+
+    if (this.menuMusicDesired && !this.menuMusicRunning && this.ctx.state === 'running') {
+      this._beginMenuMusicLoop();
     }
   }
 
@@ -108,7 +126,11 @@ class ArcadeAudio {
 
   resumeFromBackground() {
     if (this.ctx && !this.muted && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
-      this.ctx.resume().catch(() => {});
+      this.ctx.resume().then(() => {
+        if (this.menuMusicDesired && !this.menuMusicRunning) {
+          this._beginMenuMusicLoop();
+        }
+      }).catch(() => {});
     }
   }
 
@@ -126,6 +148,9 @@ class ArcadeAudio {
     this.ctx.onstatechange = () => {
       if (this.ctx && this.ctx.state === 'running') {
         this.unlocked = true;
+        if (this.menuMusicDesired && !this.menuMusicRunning) {
+          this._beginMenuMusicLoop();
+        }
       }
     };
 
@@ -143,6 +168,9 @@ class ArcadeAudio {
     this.bgmGain = this.ctx.createGain();
     this.bgmGain.gain.value = 0.24;
 
+    this.menuMusicGain = this.ctx.createGain();
+    this.menuMusicGain.gain.value = 0.30;
+
     this.ambienceGain = this.ctx.createGain();
     this.ambienceGain.gain.value = 0.22;
 
@@ -153,11 +181,20 @@ class ArcadeAudio {
     this.paGain.gain.value = 0.42;
 
     this.bgmGain.connect(comp);
+    this.menuMusicGain.connect(comp);
     this.ambienceGain.connect(comp);
     this.sfxGain.connect(comp);
     this.paGain.connect(comp);
     comp.connect(this.masterGain);
     this.masterGain.connect(this.ctx.destination);
+
+    // Warm analog tube-overdrive curve for the 80s anthem lead guitar synth
+    const curveLen = 256;
+    this.guitarDriveCurve = new Float32Array(curveLen);
+    for (let i = 0; i < curveLen; i++) {
+      const x = (i * 2) / curveLen - 1;
+      this.guitarDriveCurve[i] = Math.tanh(x * 3.4);
+    }
 
     // Pre-generate 2-second white/pink noise buffer for percussion, splash, whoosh, crowd
     const sr = this.ctx.sampleRate;
@@ -193,10 +230,11 @@ class ArcadeAudio {
   }
 
   // ==========================================================================
-  // 1. 1987 SEGA SYSTEM 16 / SHINOBI-INSPIRED FM-SYNTH BGM
+  // 1. 1987 SEGA SYSTEM 16 / SHINOBI-INSPIRED FM-SYNTH BGM (GAMEPLAY ONLY)
   // ==========================================================================
 
   startBGM() {
+    this.stopMenuMusic();
     this.ensureInit();
     if (!this.ctx || this.bgmRunning) return;
     this.bgmRunning = true;
@@ -219,6 +257,396 @@ class ArcadeAudio {
       clearInterval(this.bgmTimer);
       this.bgmTimer = null;
     }
+  }
+
+  // ==========================================================================
+  // 1B. 1986 CARRIER-DECK SYNTH-ROCK ANTHEM (MAIN MENU & RANK SCREEN ONLY)
+  // ==========================================================================
+
+  startMenuMusic() {
+    this.stopBGM();
+    this.menuMusicDesired = true;
+    this.ensureInit();
+    if (!this.ctx) return;
+    if (this.ctx.state === 'running') {
+      this._beginMenuMusicLoop();
+    }
+  }
+
+  _beginMenuMusicLoop() {
+    if (!this.ctx || !this.menuMusicDesired || this.menuMusicRunning) return;
+    this.menuMusicRunning = true;
+    this.menuStep = 0;
+    this.nextMenuNoteTime = this.ctx.currentTime + 0.06;
+    if (this.menuMusicGain) {
+      this.menuMusicGain.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.menuMusicGain.gain.setTargetAtTime(0.30, this.ctx.currentTime, 0.04);
+    }
+    this.menuMusicTimer = setInterval(() => this._scheduleMenuMusic(), 25);
+  }
+
+  stopMenuMusic() {
+    this.menuMusicDesired = false;
+    this.menuMusicRunning = false;
+    if (this.menuMusicTimer) {
+      clearInterval(this.menuMusicTimer);
+      this.menuMusicTimer = null;
+    }
+    if (this.menuMusicGain && this.ctx) {
+      this.menuMusicGain.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.menuMusicGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.03);
+    }
+  }
+
+  _scheduleMenuMusic() {
+    if (!this.menuMusicRunning || !this.menuMusicDesired || !this.ctx) return;
+    const lookahead = 0.14;
+    const stepDur = (60 / this.menuBpm) / 4; // 16th-note grid at 114 BPM
+
+    // 128-step (8-bar) soaring 80s sunset-flight-deck anthem in C Major
+    // Driving 8th-note analog bass (every 2 steps): C2 -> G1 -> A1 -> F1/G1 -> C2 -> E1/G1 -> F1 -> G1
+    const barBass = [36, 31, 33, 29, 36, 28, 29, 31];
+    // Lush 80s analog poly-synth brass/string chords on bar downbeats
+    const barChords = [
+      [48, 55, 60, 64], // Bar 0: C major
+      [43, 50, 55, 59], // Bar 1: G major
+      [45, 52, 57, 60], // Bar 2: A minor
+      [41, 48, 53, 57], // Bar 3: F major (shifts to G on beat 3)
+      [48, 55, 60, 64], // Bar 4: C major
+      [40, 47, 52, 55], // Bar 5: E minor (lifts to G on beat 3)
+      [41, 48, 53, 57], // Bar 6: F major
+      [43, 50, 55, 59], // Bar 7: G major turnaround
+    ];
+
+    // Iconic shimmering FM carrier-deck bell chimes (step -> [midi, durSteps])
+    const bellHits = {
+      0: [72, 12],
+      8: [79, 8],
+      16: [74, 12],
+      32: [76, 12],
+      48: [77, 8],
+      56: [79, 8],
+      64: [84, 14],
+      80: [79, 12],
+      96: [77, 12],
+      112: [79, 12],
+    };
+
+    // Soaring overdriven 80s synth-guitar anthem melody (step -> [midi, durSteps, bendFromMidi])
+    const guitarLead = {
+      0:   [60, 6, 58],  // C4 heroic scoop-in
+      6:   [67, 10, 65], // G4 soaring fifth hold
+      16:  [67, 4, 0],   // G4
+      20:  [69, 4, 0],   // A4
+      24:  [71, 8, 69],  // B4 triumphant bend
+      32:  [72, 8, 0],   // C5 peak
+      40:  [69, 4, 0],   // A4
+      44:  [67, 4, 0],   // G4
+      48:  [65, 8, 0],   // F4
+      56:  [67, 8, 65],  // G4 lift
+      64:  [72, 6, 70],  // C5 soaring octave hook
+      70:  [76, 10, 74], // E5 high bend hold!
+      80:  [74, 6, 0],   // D5
+      86:  [71, 6, 0],   // B4
+      92:  [74, 4, 0],   // D5
+      96:  [76, 8, 74],  // E5 emotional summit!
+      104: [72, 4, 0],   // C5
+      108: [74, 4, 0],   // D5
+      112: [79, 12, 76], // G5 arena climax bend!
+      124: [74, 4, 0],   // D5 resolve back to Bar 1
+    };
+
+    while (this.nextMenuNoteTime < this.ctx.currentTime + lookahead) {
+      const s = this.menuStep % 128;
+      const bar = Math.floor(s / 16);
+      const stepInBar = s % 16;
+      const t = this.nextMenuNoteTime;
+
+      // 1. Pounding 80s Gated-Reverb Arena Drums
+      if (stepInBar === 0 || stepInBar === 8 || stepInBar === 10 || (bar % 2 === 1 && stepInBar === 6)) {
+        this._playMenuKick(t);
+      }
+      if (stepInBar === 4 || stepInBar === 12) {
+        this._playMenuGatedSnare(t);
+      }
+      // 8th-note driving arena hi-hat
+      if (stepInBar % 2 === 0) {
+        this._playMenuHiHat(t, stepInBar % 4 === 0 ? 0.08 : 0.045);
+      }
+      // Heroic crash shimmer on bars 0 & 4
+      if (s === 0 || s === 64) {
+        this._playMenuCrash(t);
+      }
+      // Classic 80s arena tom fill on last 2 beats of Bar 7
+      if (s === 120 || s === 122 || s === 124 || s === 126) {
+        const tomPitch = [190, 165, 138, 112][(s - 120) / 2];
+        this._playMenuTom(t, tomPitch);
+      }
+
+      // 2. Driving 8th-Note Analog Synth Bass
+      if (stepInBar % 2 === 0) {
+        let bNote = barBass[bar];
+        if (bar === 3 && stepInBar >= 8) bNote = 31; // F -> G push
+        if (bar === 5 && stepInBar >= 8) bNote = 31; // Em -> G push
+        if (stepInBar === 14) bNote += 12;           // Octave lift into next bar
+        this._playMenuBass(t, this._midiToHz(bNote), stepDur * 1.85);
+      }
+
+      // 3. Lush Analog Poly-Synth Brass/String Pad
+      if (stepInBar === 0) {
+        const padDur = (bar === 3 || bar === 5) ? stepDur * 8 : stepDur * 16;
+        this._playMenuPad(t, barChords[bar], padDur);
+      }
+      if ((bar === 3 || bar === 5) && stepInBar === 8) {
+        this._playMenuPad(t, [43, 50, 55, 59], stepDur * 8); // G major push
+      }
+
+      // 4. Shimmering FM Carrier-Deck Chime Bell
+      if (bellHits[s]) {
+        const [bMidi, bDur] = bellHits[s];
+        this._playMenuBell(t, this._midiToHz(bMidi), stepDur * bDur);
+      }
+
+      // 5. Soaring Overdriven 80s Synth-Guitar Hero Lead
+      if (guitarLead[s]) {
+        const [gMidi, gDur, bendFrom] = guitarLead[s];
+        const freq = this._midiToHz(gMidi);
+        const startFreq = bendFrom ? this._midiToHz(bendFrom) : freq;
+        this._playMenuGuitar(t, startFreq, freq, stepDur * gDur);
+      }
+
+      this.nextMenuNoteTime += stepDur;
+      this.menuStep++;
+    }
+  }
+
+  _playMenuPad(t, notes, dur) {
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(950, t);
+    filter.frequency.linearRampToValueAtTime(2100, t + Math.min(0.45, dur * 0.45));
+    filter.frequency.exponentialRampToValueAtTime(850, t + dur);
+    filter.Q.value = 1.4;
+
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.11, t + 0.12);
+    gain.gain.setValueAtTime(0.095, t + Math.max(0.15, dur - 0.15));
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.08);
+
+    filter.connect(gain);
+    gain.connect(this.menuMusicGain);
+
+    for (const n of notes) {
+      const freq = this._midiToHz(n);
+      const o1 = this.ctx.createOscillator();
+      const o2 = this.ctx.createOscillator();
+      o1.type = 'sawtooth';
+      o2.type = 'sawtooth';
+      o1.frequency.setValueAtTime(freq, t);
+      o2.frequency.setValueAtTime(freq * 1.005, t);
+      o1.connect(filter);
+      o2.connect(filter);
+      o1.start(t);
+      o2.start(t);
+      o1.stop(t + dur + 0.1);
+      o2.stop(t + dur + 0.1);
+    }
+  }
+
+  _playMenuBell(t, freq, dur) {
+    // Classic 1986 DX7 crystalline FM tubular bell chime!
+    const car = this.ctx.createOscillator();
+    const mod = this.ctx.createOscillator();
+    const modGain = this.ctx.createGain();
+    const outGain = this.ctx.createGain();
+
+    car.type = 'sine';
+    car.frequency.setValueAtTime(freq, t);
+    mod.type = 'sine';
+    mod.frequency.setValueAtTime(freq * 3.5, t);
+
+    modGain.gain.setValueAtTime(freq * 2.1, t);
+    modGain.gain.exponentialRampToValueAtTime(6, t + Math.min(0.55, dur * 0.7));
+
+    outGain.gain.setValueAtTime(0.001, t);
+    outGain.gain.linearRampToValueAtTime(0.22, t + 0.008);
+    outGain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+    mod.connect(modGain);
+    modGain.connect(car.frequency);
+    car.connect(outGain);
+    outGain.connect(this.menuMusicGain);
+
+    car.start(t);
+    mod.start(t);
+    car.stop(t + dur + 0.04);
+    mod.stop(t + dur + 0.04);
+  }
+
+  _playMenuGuitar(t, startFreq, targetFreq, dur) {
+    // Singing 80s overdriven arena lead synth-guitar with pitch bend & vibrato!
+    const o1 = this.ctx.createOscillator();
+    const o2 = this.ctx.createOscillator();
+    const vib = this.ctx.createOscillator();
+    const vibGain = this.ctx.createGain();
+    const shaper = this.ctx.createWaveShaper();
+    const cabFilter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    o1.type = 'sawtooth';
+    o2.type = 'square';
+    o1.frequency.setValueAtTime(startFreq, t);
+    o2.frequency.setValueAtTime(startFreq * 0.997, t);
+    if (startFreq !== targetFreq) {
+      o1.frequency.exponentialRampToValueAtTime(targetFreq, t + 0.09);
+      o2.frequency.exponentialRampToValueAtTime(targetFreq * 0.997, t + 0.09);
+    }
+
+    // Expressive delayed guitar vibrato
+    vib.type = 'sine';
+    vib.frequency.setValueAtTime(5.6, t);
+    vibGain.gain.setValueAtTime(0, t);
+    vibGain.gain.linearRampToValueAtTime(targetFreq * 0.012, t + Math.min(0.26, dur * 0.45));
+    vib.connect(vibGain);
+    vibGain.connect(o1.frequency);
+    vibGain.connect(o2.frequency);
+
+    shaper.curve = this.guitarDriveCurve;
+    shaper.oversample = '2x';
+
+    cabFilter.type = 'lowpass';
+    cabFilter.frequency.setValueAtTime(2900, t);
+    cabFilter.frequency.exponentialRampToValueAtTime(1650, t + dur);
+    cabFilter.Q.value = 2.6;
+
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.18, t + 0.02);
+    gain.gain.setValueAtTime(0.15, t + Math.max(0.05, dur - 0.1));
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.06);
+
+    o1.connect(shaper);
+    o2.connect(shaper);
+    shaper.connect(cabFilter);
+    cabFilter.connect(gain);
+    gain.connect(this.menuMusicGain);
+
+    o1.start(t);
+    o2.start(t);
+    vib.start(t);
+    o1.stop(t + dur + 0.08);
+    o2.stop(t + dur + 0.08);
+    vib.stop(t + dur + 0.08);
+  }
+
+  _playMenuBass(t, freq, dur) {
+    const o = this.ctx.createOscillator();
+    const f = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(freq, t);
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(620, t);
+    f.frequency.exponentialRampToValueAtTime(220, t + dur);
+    f.Q.value = 1.8;
+    g.gain.setValueAtTime(0.30, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(f);
+    f.connect(g);
+    g.connect(this.menuMusicGain);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+
+  _playMenuKick(t) {
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(145, t);
+    o.frequency.exponentialRampToValueAtTime(40, t + 0.09);
+    g.gain.setValueAtTime(0.56, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    o.connect(g);
+    g.connect(this.menuMusicGain);
+    o.start(t);
+    o.stop(t + 0.18);
+  }
+
+  _playMenuGatedSnare(t) {
+    // Classic 80s gated-reverb snare punch (body tone + thick gated noise burst!)
+    const body = this.ctx.createOscillator();
+    const bg = this.ctx.createGain();
+    body.type = 'triangle';
+    body.frequency.setValueAtTime(205, t);
+    body.frequency.exponentialRampToValueAtTime(115, t + 0.08);
+    bg.gain.setValueAtTime(0.28, t);
+    bg.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+    body.connect(bg);
+    bg.connect(this.menuMusicGain);
+    body.start(t);
+    body.stop(t + 0.12);
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(1650, t);
+    f.Q.value = 0.65;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.32, t);
+    g.gain.setValueAtTime(0.24, t + 0.11);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+    src.connect(f);
+    f.connect(g);
+    g.connect(this.menuMusicGain);
+    src.start(t);
+    src.stop(t + 0.18);
+  }
+
+  _playMenuHiHat(t, vol = 0.05) {
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'highpass';
+    f.frequency.setValueAtTime(7800, t);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+    src.connect(f);
+    f.connect(g);
+    g.connect(this.menuMusicGain);
+    src.start(t);
+    src.stop(t + 0.05);
+  }
+
+  _playMenuCrash(t) {
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'highpass';
+    f.frequency.setValueAtTime(4800, t);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.16, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
+    src.connect(f);
+    f.connect(g);
+    g.connect(this.menuMusicGain);
+    src.start(t);
+    src.stop(t + 0.68);
+  }
+
+  _playMenuTom(t, startHz) {
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(startHz, t);
+    o.frequency.exponentialRampToValueAtTime(startHz * 0.56, t + 0.14);
+    g.gain.setValueAtTime(0.34, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+    o.connect(g);
+    g.connect(this.menuMusicGain);
+    o.start(t);
+    o.stop(t + 0.18);
   }
 
   _midiToHz(note) {
