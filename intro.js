@@ -479,13 +479,6 @@ class ExplainerVideo {
       align: 'center',
     });
     ctx.restore();
-
-    drawPixelText(ctx, 'TAP PILOTS WITH 1 THUMB', GAME_W / 2, cy + 36, {
-      scale: 1,
-      color: '#82d4ff',
-      outline: '#040914',
-      align: 'center',
-    });
   }
 
   // Simplified 2-Line Upper Heading for Vertical Screen

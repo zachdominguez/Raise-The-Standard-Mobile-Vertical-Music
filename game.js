@@ -427,6 +427,7 @@ class APARaiseTheStandardGame {
     const explainerOverlay = document.getElementById('explainerOverlay');
     const resultsMenu = document.getElementById('resultsMenuOverlay');
     const menuBtn = document.getElementById('menuToggle');
+    const muteBtn = document.getElementById('muteToggle');
     const hiScoreEl = document.getElementById('menuHiScore');
 
     if (this.cabinetEl) {
@@ -445,7 +446,10 @@ class APARaiseTheStandardGame {
       resultsMenu.classList.toggle('hidden', this.state !== 'RESULTS');
     }
     if (menuBtn) {
-      menuBtn.classList.toggle('hidden', this.state !== 'EXPLAINER' && this.state !== 'RESULTS');
+      menuBtn.classList.toggle('hidden', this.state !== 'EXPLAINER');
+    }
+    if (muteBtn) {
+      muteBtn.classList.toggle('hidden', this.state !== 'INTRO');
     }
     this._canvasRect = null;
   }
