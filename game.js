@@ -1,5 +1,5 @@
 // ============================================================================
-// game.js — APA Raise the Standard (1987 Sega System 16 Arcade Engine)
+// game.js — APA Raise the Standard (Vertical 9:16 1-Hand Arcade Engine)
 // ============================================================================
 
 (function () {
@@ -7,6 +7,7 @@ window.APA = window.APA || {};
 const {
   GAME_W,
   GAME_H,
+  AIM_BOUNDS,
   createSpriteBank,
   drawPixelText,
   drawApaLogo,
@@ -65,8 +66,8 @@ class APARaiseTheStandardGame {
     // Round stats
     this.score = 0;
     this.timeLeft = ROUND_DURATION;
-    this.streak = 0;       // Total consecutive pilot hits without hitting a traveler
-    this.streakPips = 0;   // 0..3 visual HUD meter
+    this.streak = 0;
+    this.streakPips = 0;
     this.bestStreak = 0;
     this.pilotsHit = 0;
     this.pilotPoints = 0;
@@ -78,8 +79,9 @@ class APARaiseTheStandardGame {
     // Player Hand & Aiming (Horizontal + Vertical High/Low Aim!)
     this.handX = GAME_W / 2;
     this.targetHandX = GAME_W / 2;
-    this.aimY = 169;
-    this.targetAimY = 169;
+    this.aimY = AIM_BOUNDS.defaultY;
+    this.targetAimY = AIM_BOUNDS.defaultY;
+    this.isThumbAiming = false;
     this.handAnimTimer = 0;
     this.throwCooldown = 0;
     this.keys = { left: false, right: false, up: false, down: false };
@@ -90,9 +92,9 @@ class APARaiseTheStandardGame {
     this.floorProps = [];
     this.popups = [];
     this.particles = [];
-    this.plants = [new PottedPlant(96), new PottedPlant(274), new PottedPlant(448)];
+    this.plants = [new PottedPlant(88), new PottedPlant(244)];
     this.coffeeSign = new JetCoffeeSign();
-    this.trashCans = [new AirportTrashCan(162), new AirportTrashCan(332)];
+    this.trashCans = [new AirportTrashCan(135)];
     this.spawnTimer = 0;
     this.spawnCount = 0;
 
@@ -108,15 +110,15 @@ class APARaiseTheStandardGame {
     this.tallyRevealStep = 0;
     this.tallyStepTimer = 0;
 
-    // Dynamic Tarmac / Terminal Details
+    // Dynamic Tarmac / Terminal Details (sized for vertical 270x480)
     this.clouds = [
-      { x: 35, y: 66, w: 34, speed: 4.5 },
-      { x: 205, y: 71, w: 42, speed: 3.4 },
-      { x: 375, y: 65, w: 32, speed: 5.0 },
+      { x: 18, y: 84, w: 30, speed: 3.8 },
+      { x: 174, y: 108, w: 34, speed: 3.0 },
+      { x: 90, y: 120, w: 26, speed: 4.2 },
     ];
-    this.tugX = 160;
+    this.tugX = 188;
     this.tugDir = 1;
-    this.takeoffJet = { active: false, x: -40, y: 92, timer: 4.5 };
+    this.takeoffJet = { active: false, x: -24, y: 132, timer: 4.2 };
     this.fidsScroll = 0;
     this.fidsRows = [
       { flt: 'AA1987', dst: 'DFW', st: 'ON TIME' },
@@ -126,10 +128,6 @@ class APARaiseTheStandardGame {
       { flt: 'AA0224', dst: 'MIA', st: 'BOARD' },
       { flt: 'AA0915', dst: 'CLT', st: 'GATE A1' },
     ];
-
-    // Results screen clickable button hitboxes (in 480x270 canvas coords)
-    this.btnPlayAgain = { x: 112, y: 230, w: 132, h: 24 };
-    this.btnTitle = { x: 256, y: 230, w: 112, h: 24 };
 
     this._bindControls();
     this._bindViewportAndLifecycle();
@@ -182,7 +180,6 @@ class APARaiseTheStandardGame {
     this.lastRankIndex = -1;
     if (score <= 0) return;
 
-    // Insert into descending top-5 leaderboard and remember exact slot
     const next = [...this.topScores];
     let insertIdx = next.findIndex((s) => score > s);
     if (insertIdx === -1) insertIdx = next.length;
@@ -197,7 +194,7 @@ class APARaiseTheStandardGame {
   }
 
   // ==========================================================================
-  // INPUT, VIEWPORT & CABINET CONTROLS
+  // INPUT, VIEWPORT & ONE-HAND CABINET CONTROLS
   // ==========================================================================
 
   _refreshCanvasRect() {
@@ -210,15 +207,19 @@ class APARaiseTheStandardGame {
       ? this._canvasRect
       : this._refreshCanvasRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) {
-      return { x: GAME_W / 2, y: 169 };
+      return { x: GAME_W / 2, y: AIM_BOUNDS.defaultY };
     }
     const x = ((clientX - rect.left) / rect.width) * GAME_W;
     const y = ((clientY - rect.top) / rect.height) * GAME_H;
     return { x: Math.max(0, Math.min(GAME_W, x)), y: Math.max(0, Math.min(GAME_H, y)) };
   }
 
+  _clampHandX(x) {
+    return Math.max(18, Math.min(GAME_W - 18, x));
+  }
+
   _clampAimY(y) {
-    return Math.max(114, Math.min(214, y));
+    return Math.max(AIM_BOUNDS.minY, Math.min(AIM_BOUNDS.maxY, y));
   }
 
   _bindViewportAndLifecycle() {
@@ -237,7 +238,6 @@ class APARaiseTheStandardGame {
     syncViewport();
     window.addEventListener('resize', syncViewport, { passive: true });
     window.addEventListener('orientationchange', () => {
-      // Delay slightly so mobile browsers finish updating innerWidth/innerHeight after rotation
       syncViewport();
       setTimeout(syncViewport, 120);
       setTimeout(syncViewport, 320);
@@ -247,7 +247,6 @@ class APARaiseTheStandardGame {
       window.visualViewport.addEventListener('resize', syncViewport, { passive: true });
     }
 
-    // Pause animation loop and audio when tab/app is backgrounded to save mobile battery & heat
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this._pausedForVisibility = true;
@@ -256,6 +255,7 @@ class APARaiseTheStandardGame {
         this.keys.up = false;
         this.keys.down = false;
         this._activePointerId = null;
+        this.isThumbAiming = false;
         if (this._rafId !== null) {
           cancelAnimationFrame(this._rafId);
           this._rafId = null;
@@ -272,18 +272,18 @@ class APARaiseTheStandardGame {
       }
     });
 
-    // Clear stuck held keys if window loses focus
     window.addEventListener('blur', () => {
       this.keys.left = false;
       this.keys.right = false;
       this.keys.up = false;
       this.keys.down = false;
       this._activePointerId = null;
+      this.isThumbAiming = false;
     });
   }
 
   _bindControls() {
-    // Unified Pointer Events on Canvas (Mouse, Touch, Pen — X + Vertical High/Low Y)
+    // 1. Direct Tap / Click on Canvas (Instant 1-Thumb Tap-to-Throw anywhere on playfield!)
     this.canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
@@ -293,7 +293,7 @@ class APARaiseTheStandardGame {
         try { this.canvas.setPointerCapture(e.pointerId); } catch (_) {}
       }
       const pt = this._canvasCoords(e.clientX, e.clientY, true);
-      this.targetHandX = Math.max(22, Math.min(GAME_W - 20, pt.x));
+      this.targetHandX = this._clampHandX(pt.x);
       this.handX = this.targetHandX;
       this.targetAimY = this._clampAimY(pt.y);
       this.aimY = this.targetAimY;
@@ -303,7 +303,7 @@ class APARaiseTheStandardGame {
     this.canvas.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse' && e.pointerId !== this._activePointerId) return;
       const pt = this._canvasCoords(e.clientX, e.clientY);
-      this.targetHandX = Math.max(22, Math.min(GAME_W - 20, pt.x));
+      this.targetHandX = this._clampHandX(pt.x);
       this.targetAimY = this._clampAimY(pt.y);
     });
 
@@ -315,11 +315,80 @@ class APARaiseTheStandardGame {
     this.canvas.addEventListener('pointerup', releaseCanvasPointer);
     this.canvas.addEventListener('pointercancel', releaseCanvasPointer);
     this.canvas.addEventListener('lostpointercapture', releaseCanvasPointer);
-
-    // Prevent long-press context menu on mobile canvas
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    // Keyboard Controls (Left/Right + Up/Down to aim higher/lower!)
+    // 2. Ergonomic 1-Hand Bottom Thumb Trackpad (Slide to Aim All 3 Lanes • Lift to Throw!)
+    const thumbPad = document.getElementById('thumbPad');
+    const thumbPuck = document.getElementById('thumbPuck');
+    if (thumbPad) {
+      let padPointerId = null;
+      let padRect = null;
+      let originX = 0;
+      let originY = 0;
+      let startHandX = GAME_W / 2;
+      let startAimY = AIM_BOUNDS.defaultY;
+
+      const positionPuck = (clientX, clientY) => {
+        if (!thumbPuck || !padRect || padRect.width <= 0 || padRect.height <= 0) return;
+        const rx = Math.max(18, Math.min(padRect.width - 18, clientX - padRect.left));
+        const ry = Math.max(18, Math.min(padRect.height - 18, clientY - padRect.top));
+        thumbPuck.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%)`;
+      };
+
+      const onPadDown = (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        e.preventDefault();
+        this.audio.unlock();
+        padPointerId = e.pointerId;
+        padRect = thumbPad.getBoundingClientRect();
+        originX = e.clientX;
+        originY = e.clientY;
+        startHandX = this.targetHandX;
+        startAimY = this.targetAimY;
+        this.isThumbAiming = true;
+
+        if (typeof thumbPad.setPointerCapture === 'function') {
+          try { thumbPad.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        thumbPad.classList.add('is-aiming', 'has-interacted');
+        positionPuck(e.clientX, e.clientY);
+      };
+
+      const onPadMove = (e) => {
+        if (e.pointerId !== padPointerId || !padRect || padRect.width <= 0 || padRect.height <= 0) return;
+        e.preventDefault();
+        // Relative sensitivity tuned so a comfortable 1-thumb sweep covers 100% of width & all 3 lanes!
+        const dx = e.clientX - originX;
+        const dy = e.clientY - originY;
+        const sensX = (GAME_W / padRect.width) * 1.45;
+        const sensY = ((AIM_BOUNDS.maxY - AIM_BOUNDS.minY) / padRect.height) * 1.45;
+
+        this.targetHandX = this._clampHandX(startHandX + dx * sensX);
+        this.targetAimY = this._clampAimY(startAimY + dy * sensY);
+        positionPuck(e.clientX, e.clientY);
+      };
+
+      const endPad = (e, shouldThrow) => {
+        if (padPointerId === null || (e.pointerId !== undefined && e.pointerId !== padPointerId)) return;
+        padPointerId = null;
+        this.isThumbAiming = false;
+        thumbPad.classList.remove('is-aiming');
+        if (shouldThrow) {
+          this.handX = this.targetHandX;
+          this.aimY = this.targetAimY;
+          this._handlePrimaryAction(null);
+        }
+      };
+
+      thumbPad.addEventListener('pointerdown', onPadDown);
+      thumbPad.addEventListener('pointermove', onPadMove);
+      thumbPad.addEventListener('pointerup', (e) => endPad(e, true));
+      thumbPad.addEventListener('pointercancel', (e) => endPad(e, false));
+      thumbPad.addEventListener('lostpointercapture', (e) => endPad(e, false));
+      thumbPad.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+
+    // 3. Keyboard Controls (Desktop Support)
     window.addEventListener('keydown', (e) => {
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
         this.keys.left = true;
@@ -346,10 +415,9 @@ class APARaiseTheStandardGame {
       if (e.code === 'ArrowDown' || e.code === 'KeyS') this.keys.down = false;
     });
 
-    // Cabinet Header Buttons (Menu, Sound) & Orientation Prompt Dismiss
+    // 4. Cabinet Header Buttons (Menu, Sound)
     const menuBtn = document.getElementById('menuToggle');
     const muteBtn = document.getElementById('muteToggle');
-    const btnDismissOrientation = document.getElementById('btnDismissOrientation');
 
     if (menuBtn) {
       menuBtn.addEventListener('click', (e) => {
@@ -365,17 +433,8 @@ class APARaiseTheStandardGame {
         this._toggleMute();
       });
     }
-    if (btnDismissOrientation) {
-      btnDismissOrientation.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (this.cabinetEl) {
-          this.cabinetEl.classList.add('orientation-dismissed');
-        }
-        this._canvasRect = null;
-      });
-    }
 
-    // Start Menu, Explainer Skip & Results Overlay Buttons
+    // 5. Simplified Start Menu, Explainer Skip & Results Overlay Buttons
     const btnStartGame = document.getElementById('btnStartGame');
     const btnHowToPlay = document.getElementById('btnHowToPlay');
     const btnSkipExplainer = document.getElementById('btnSkipExplainer');
@@ -420,58 +479,6 @@ class APARaiseTheStandardGame {
         this.returnToMenu();
       });
     }
-
-    // Mobile On-Screen Controls (Unified Pointer Events with pointer capture & tactile press class)
-    const btnLeft = document.getElementById('btnLeft');
-    const btnRight = document.getElementById('btnRight');
-    const btnThrow = document.getElementById('btnThrow');
-
-    const bindHold = (el, keyName) => {
-      if (!el) return;
-      let heldPointerId = null;
-      const on = (e) => {
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
-        e.preventDefault();
-        this.audio.unlock();
-        heldPointerId = e.pointerId;
-        if (typeof el.setPointerCapture === 'function') {
-          try { el.setPointerCapture(e.pointerId); } catch (_) {}
-        }
-        this.keys[keyName] = true;
-        el.classList.add('is-pressed');
-      };
-      const off = (e) => {
-        if (heldPointerId !== null && e.pointerId !== undefined && e.pointerId !== heldPointerId) return;
-        heldPointerId = null;
-        this.keys[keyName] = false;
-        el.classList.remove('is-pressed');
-      };
-      el.addEventListener('pointerdown', on);
-      el.addEventListener('pointerup', off);
-      el.addEventListener('pointercancel', off);
-      el.addEventListener('lostpointercapture', off);
-      el.addEventListener('contextmenu', (e) => e.preventDefault());
-    };
-    bindHold(btnLeft, 'left');
-    bindHold(btnRight, 'right');
-
-    if (btnThrow) {
-      const fire = (e) => {
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
-        e.preventDefault();
-        this.audio.unlock();
-        btnThrow.classList.add('is-pressed');
-        this._handlePrimaryAction(null);
-      };
-      const release = () => {
-        btnThrow.classList.remove('is-pressed');
-      };
-      btnThrow.addEventListener('pointerdown', fire);
-      btnThrow.addEventListener('pointerup', release);
-      btnThrow.addEventListener('pointercancel', release);
-      btnThrow.addEventListener('lostpointercapture', release);
-      btnThrow.addEventListener('contextmenu', (e) => e.preventDefault());
-    }
   }
 
   _syncMenus() {
@@ -485,7 +492,7 @@ class APARaiseTheStandardGame {
       this.cabinetEl.dataset.state = this.state;
     }
     if (hiScoreEl) {
-      hiScoreEl.textContent = `HI-SCORE: ${String(this.hiScore).padStart(6, '0')}`;
+      hiScoreEl.textContent = `BEST ${String(this.hiScore).padStart(6, '0')}`;
     }
     if (startMenu) {
       startMenu.classList.toggle('hidden', this.state !== 'INTRO');
@@ -499,7 +506,6 @@ class APARaiseTheStandardGame {
     if (menuBtn) {
       menuBtn.classList.toggle('hidden', this.state === 'INTRO');
     }
-    // Canvas size/position may shift when overlays or mobile pad show/hide in portrait
     this._canvasRect = null;
   }
 
@@ -529,6 +535,7 @@ class APARaiseTheStandardGame {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try { window.speechSynthesis.cancel(); } catch (_) {}
     }
+    this.isThumbAiming = false;
     this.state = 'INTRO';
     this.stateTimer = 0;
     this._syncMenus();
@@ -545,10 +552,6 @@ class APARaiseTheStandardGame {
     }
   }
 
-  _hitBox(pt, box) {
-    return pt && pt.x >= box.x && pt.x <= box.x + box.w && pt.y >= box.y && pt.y <= box.y + box.h;
-  }
-
   _handlePrimaryAction(pt) {
     this.audio.unlock();
 
@@ -558,7 +561,6 @@ class APARaiseTheStandardGame {
     }
 
     if (this.state === 'EXPLAINER') {
-      // Ignore screen clicks/taps; How To Play continues unless the SKIP button is pressed
       return;
     }
 
@@ -567,13 +569,8 @@ class APARaiseTheStandardGame {
       return;
     }
 
-    if (this.state === 'RESULTS' && this.stateTimer > 0.7) {
-      if (pt && this._hitBox(pt, this.btnTitle)) {
-        this.returnToMenu();
-        this.audio.playStartCoin();
-      } else {
-        this.startRound();
-      }
+    if (this.state === 'RESULTS' && this.stateTimer > 0.7 && !pt) {
+      this.startRound();
     }
   }
 
@@ -605,8 +602,9 @@ class APARaiseTheStandardGame {
 
     this.handX = GAME_W / 2;
     this.targetHandX = GAME_W / 2;
-    this.aimY = 169;
-    this.targetAimY = 169;
+    this.aimY = AIM_BOUNDS.defaultY;
+    this.targetAimY = AIM_BOUNDS.defaultY;
+    this.isThumbAiming = false;
     this.handAnimTimer = 0;
     this.throwCooldown = 0;
 
@@ -615,9 +613,9 @@ class APARaiseTheStandardGame {
     this.floorProps = [];
     this.popups = [];
     this.particles = [];
-    this.plants = [new PottedPlant(96), new PottedPlant(274), new PottedPlant(448)];
+    this.plants = [new PottedPlant(88), new PottedPlant(244)];
     this.coffeeSign = new JetCoffeeSign();
-    this.trashCans = [new AirportTrashCan(162), new AirportTrashCan(332)];
+    this.trashCans = [new AirportTrashCan(135)];
     this.spawnTimer = 0;
     this.spawnCount = 0;
 
@@ -631,41 +629,15 @@ class APARaiseTheStandardGame {
     this.readyCountdownStep = 4;
     this.scorePopTimer = 0;
 
-    // Terminal starts clear — pilots & travelers enter from the screen edges once gameplay begins!
-
-    // Airport PA chime + "Prepare to Launch!" voiceover during 3, 2, 1 countdown
     this.audio.startAirportAmbience();
     this.audio.playPAChime(false);
     this.audio.speak('Prepare to Launch!', { rate: 1.12, pitch: 1.10, priority: true });
   }
 
-  _seedInitialCrowd() {
-    // Seed 6 initial characters (2 pilots + 4 varied travelers) across all 3 lanes
-    const seeds = [
-      { isPilot: true,  lane: 1, x: 95,  dir: 1,  speed: 62 },
-      { isPilot: false, lane: 0, x: 350, dir: -1, type: 'coffee',     speed: 78 },
-      { isPilot: true,  lane: 2, x: 390, dir: -1, speed: 66 },
-      { isPilot: false, lane: 1, x: 250, dir: 1,  type: 'wheelchair', speed: 36 },
-      { isPilot: false, lane: 0, x: 140, dir: 1,  type: 'stroller',   speed: 48 },
-      { isPilot: false, lane: 2, x: 180, dir: -1, type: 'suitcase',   speed: 102 },
-    ];
-    for (const s of seeds) {
-      const ch = new Character({
-        isPilot: s.isPilot,
-        variantIndex: Math.floor(Math.random() * 4),
-        travelerType: s.type || TRAVELER_TYPES[Math.floor(Math.random() * TRAVELER_TYPES.length)],
-        laneIndex: s.lane,
-        dir: s.dir,
-        speed: s.speed || (44 + Math.random() * 40),
-      });
-      ch.x = s.x;
-      this.characters.push(ch);
-    }
-  }
-
   _finishRound() {
     this.state = 'TIMEUP';
     this.stateTimer = 0;
+    this.isThumbAiming = false;
     this.audio.stopBGM();
     this.audio.playTimeUp();
     this.audio.speak('Time up!', { rate: 1.15, pitch: 1.05, priority: true });
@@ -690,7 +662,7 @@ class APARaiseTheStandardGame {
   }
 
   // ==========================================================================
-  // SPAWNER & COLLISION ENGINE
+  // SPAWNER & COLLISION ENGINE (Tuned for Vertical 270px Concourse Width!)
   // ==========================================================================
 
   _spawnCharacter() {
@@ -698,31 +670,30 @@ class APARaiseTheStandardGame {
     const laneIndex = Math.floor(Math.random() * 3);
     const dir = Math.random() > 0.5 ? 1 : -1;
 
-    // Slightly more travelers (~59%) while always keeping at least 2 unhit pilots on screen!
+    // Keep at least 2 unhit pilots active so 1-handed vertical pace stays lively & fair
     const currentPilots = this.characters.filter((c) => c.isPilot && !c.hasLanyard).length;
-    const isPilot = currentPilots < 2 ? true : Math.random() < 0.41;
+    const isPilot = currentPilots < 2 ? true : Math.random() < 0.43;
 
     let speed;
     let travelerType = TRAVELER_TYPES[this.spawnCount % TRAVELER_TYPES.length];
     if (isPilot) {
-      speed = 54 + Math.random() * 34;
+      speed = 42 + Math.random() * 24;
     } else {
-      // Shuffle all 6 traveler types cleanly with wide, lively movement speed variety!
       if (Math.random() < 0.4) {
         travelerType = TRAVELER_TYPES[Math.floor(Math.random() * TRAVELER_TYPES.length)];
       }
-      if (travelerType === 'suitcase')        speed = 72 + Math.random() * 54; // Fast jogger to full sprint (72..126)!
-      else if (travelerType === 'coffee')     speed = 54 + Math.random() * 48; // Brisk commuter to power-walk (54..102)
-      else if (travelerType === 'phone')      speed = 32 + Math.random() * 52; // Slow zombie-scroll to brisk multitask (32..84)
-      else if (travelerType === 'stroller')   speed = 36 + Math.random() * 38; // Casual stroll to hurried parent (36..74)
-      else if (travelerType === 'wheelchair') speed = 30 + Math.random() * 30; // Gentle roll to steady escort (30..60)
-      else                                    speed = 28 + Math.random() * 34; // Leisurely tourist stroll (28..62)
+      if (travelerType === 'suitcase')        speed = 54 + Math.random() * 36;
+      else if (travelerType === 'coffee')     speed = 42 + Math.random() * 32;
+      else if (travelerType === 'phone')      speed = 26 + Math.random() * 36;
+      else if (travelerType === 'stroller')   speed = 28 + Math.random() * 26;
+      else if (travelerType === 'wheelchair') speed = 24 + Math.random() * 22;
+      else                                    speed = 24 + Math.random() * 26;
     }
 
     // Avoid spawning directly on top of another character entering the same lane/edge
     const spawnX = dir === 1 ? -34 * LANES[laneIndex].scale : GAME_W + 34 * LANES[laneIndex].scale;
     const tooClose = this.characters.some(
-      (c) => c.laneIndex === laneIndex && Math.abs(c.x - spawnX) < 46 * LANES[laneIndex].scale
+      (c) => c.laneIndex === laneIndex && Math.abs(c.x - spawnX) < 52 * LANES[laneIndex].scale
     );
     if (tooClose) return;
 
@@ -743,9 +714,7 @@ class APARaiseTheStandardGame {
       if (proj.checkedLanes.has(li)) continue;
       const lane = LANES[li];
 
-      // Trigger when projectile enters or sweeps across this lane's depth slice
       if (proj.z >= lane.zMin && proj.prevZ <= lane.zMax) {
-        // Gather eligible characters in this lane
         const candidates = this.characters.filter(
           (c) => c.laneIndex === li && c.alive && !c.hasLanyard && !c.wasHit
         );
@@ -754,9 +723,8 @@ class APARaiseTheStandardGame {
         let bestDist = Infinity;
         for (const ch of candidates) {
           const dx = Math.abs(proj.x - ch.x);
-          const hitW = ch.getHitWidth() + 5 * lane.scale;
+          const hitW = ch.getHitWidth() + 6 * lane.scale;
           const yBounds = ch.getHitYBounds();
-          // Vertical check lets high throws arc cleanly OVER closer passengers!
           if (dx <= hitW && proj.y >= yBounds.top && proj.y <= yBounds.bottom && dx < bestDist) {
             bestDist = dx;
             bestMatch = ch;
@@ -779,26 +747,26 @@ class APARaiseTheStandardGame {
       }
     }
 
-    // Background Interactive Props along back wall (checked after all character lanes; 0 pts given or lost!)
+    // Background Interactive Props along back wall (0 pts given or lost)
     if (proj.alive && proj.z >= 0.80) {
       // 1. "JET COFFEE" Kiosk Sign
       if (
         this.coffeeSign &&
         !this.coffeeSign.fallen &&
-        proj.x >= 8 &&
-        proj.x <= 86 &&
-        proj.y >= 110 &&
-        proj.y <= 130
+        proj.x >= 6 &&
+        proj.x <= 84 &&
+        proj.y >= 166 &&
+        proj.y <= 186
       ) {
         proj.alive = false;
         this._onCoffeeSignHit(proj.x);
         return;
       }
 
-      // 2. Airport Trash Cans under both DEPART signs
+      // 2. Central Airport Trash Can under DEPART pillar
       for (const can of this.trashCans) {
         if (can.hitState) continue;
-        if (Math.abs(proj.x - can.cx) <= 13 && proj.y >= 132 && proj.y <= 158) {
+        if (Math.abs(proj.x - can.cx) <= 13 && proj.y >= 192 && proj.y <= 218) {
           proj.alive = false;
           this._onTrashCanHit(can, proj.x);
           return;
@@ -808,7 +776,7 @@ class APARaiseTheStandardGame {
       // 3. Potted Palm Plants
       for (const plant of this.plants) {
         if (plant.broken) continue;
-        if (Math.abs(proj.x - plant.cx) <= 13 && proj.y >= 118 && proj.y <= 158) {
+        if (Math.abs(proj.x - plant.cx) <= 13 && proj.y >= 178 && proj.y <= 218) {
           proj.alive = false;
           this._onPlantHit(plant, proj.x, proj.y);
           return;
@@ -819,16 +787,14 @@ class APARaiseTheStandardGame {
 
   _onCoffeeSignHit(hx) {
     if (!this.coffeeSign.hit(hx)) return;
-    // Sign detaches and falls down — NO points given or lost, streak untouched!
     this.audio.playSignFall();
 
-    // Small wooden splinters & gold trim sparks from the brackets!
     const cols = ['#5c3a2b', '#e39c39', '#ffe082', '#8c9eb5'];
     for (let i = 0; i < 12; i++) {
       this.particles.push(
         new Particle(
-          47 + (Math.random() - 0.5) * 56,
-          119 + (Math.random() - 0.5) * 6,
+          45 + (Math.random() - 0.5) * 56,
+          176 + (Math.random() - 0.5) * 6,
           (Math.random() - 0.5) * 85,
           -30 - Math.random() * 45,
           cols[i % cols.length],
@@ -841,16 +807,14 @@ class APARaiseTheStandardGame {
 
   _onTrashCanHit(can, hx) {
     if (!can.hit(hx)) return;
-    // Trash can tips and spills trash out — NO points given or lost, streak untouched!
     this.audio.playTrashHit();
 
-    // Small burst of crumpled paper flecks & metallic dust
     const cols = ['#e8eef5', '#ffd447', '#e32e24', '#52b8ff', '#a9bad1'];
     for (let i = 0; i < 10; i++) {
       this.particles.push(
         new Particle(
           can.cx + (Math.random() - 0.5) * 10,
-          140 + (Math.random() - 0.5) * 6,
+          can.baseY - 14 + (Math.random() - 0.5) * 6,
           (Math.random() - 0.5) * 90,
           -35 - Math.random() * 55,
           cols[i % cols.length],
@@ -863,10 +827,8 @@ class APARaiseTheStandardGame {
 
   _onPlantHit(plant, hx, hy) {
     if (!plant.hit(hx)) return;
-    // Breaks and falls onto the concourse floor — NO points given or lost, streak untouched!
     this.audio.playPlantBreak();
 
-    // Shattered planter metal shards, dark potting soil clods & flying palm leaf bits!
     const shardCols = ['#58667a', '#8c9eb5', '#c2d2e6'];
     const dirtCols = ['#3d2415', '#5e3922', '#7a4d30'];
     const leafCols = ['#1f6e3c', '#2da155', '#6be08f'];
@@ -874,7 +836,7 @@ class APARaiseTheStandardGame {
       this.particles.push(
         new Particle(
           plant.cx + (Math.random() - 0.5) * 10,
-          146 + (Math.random() - 0.5) * 6,
+          plant.baseY - 8 + (Math.random() - 0.5) * 6,
           (Math.random() - 0.5) * 95,
           -35 - Math.random() * 55,
           shardCols[i % shardCols.length],
@@ -887,7 +849,7 @@ class APARaiseTheStandardGame {
       this.particles.push(
         new Particle(
           plant.cx + (Math.random() - 0.5) * 10,
-          144 + (Math.random() - 0.5) * 6,
+          plant.baseY - 10 + (Math.random() - 0.5) * 6,
           (Math.random() - 0.5) * 75,
           -25 - Math.random() * 45,
           dirtCols[i % dirtCols.length],
@@ -900,7 +862,7 @@ class APARaiseTheStandardGame {
       this.particles.push(
         new Particle(
           plant.cx + (Math.random() - 0.5) * 12,
-          131 + (Math.random() - 0.5) * 8,
+          plant.baseY - 23 + (Math.random() - 0.5) * 8,
           (Math.random() - 0.5) * 80,
           -35 - Math.random() * 50,
           leafCols[i % leafCols.length],
@@ -918,10 +880,6 @@ class APARaiseTheStandardGame {
     this.streakPips++;
     if (this.streak > this.bestStreak) this.bestStreak = this.streak;
 
-    // Distance-based pilot scoring:
-    //   Lane 2 (Closest / Foreground):  50 pts
-    //   Lane 1 (Mid-ground):           100 pts
-    //   Lane 0 (Furthest / Background): 125 pts (+25 long-range bonus!)
     let pts = 100;
     let popLabel = '+100';
     let popColor = '#6eff8e';
@@ -939,7 +897,6 @@ class APARaiseTheStandardGame {
     this.score += pts;
     this.scorePopTimer = 0.25;
 
-    // Celebratory red/white/blue/gold sparkle burst around pilot's neck!
     const colors = ['#ffd447', '#ffffff', '#e32e24', '#3388ff'];
     for (let i = 0; i < 16; i++) {
       const ang = (i / 16) * Math.PI * 2 + Math.random() * 0.2;
@@ -964,14 +921,13 @@ class APARaiseTheStandardGame {
         new FloatingPopup('+250 BONUS!', pilot.x, pilot.y - 68 * pilot.lane.scale, '#ffd447', 1)
       );
 
-      // Extra festive red/white/blue star fireworks!
       for (let i = 0; i < 24; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const spd = 65 + Math.random() * 115;
+        const spd = 55 + Math.random() * 105;
         this.particles.push(
           new Particle(
-            GAME_W / 2 + (Math.random() - 0.5) * 180,
-            66 + (Math.random() - 0.5) * 24,
+            GAME_W / 2 + (Math.random() - 0.5) * 140,
+            96 + (Math.random() - 0.5) * 28,
             Math.cos(ang) * spd,
             Math.sin(ang) * spd - 35,
             colors[i % colors.length],
@@ -984,7 +940,6 @@ class APARaiseTheStandardGame {
       this.audio.playRaiseTheStandardFanfare();
       this.audio.speak('Raise the Standard!', { rate: 1.2, pitch: 1.15, volume: 1.0, priority: true });
 
-      // Reset pip display after brief full-7 celebration
       this.streakPips = STREAK_TARGET;
       setTimeout(() => {
         if (this.streakPips >= STREAK_TARGET) this.streakPips = 0;
@@ -1005,9 +960,7 @@ class APARaiseTheStandardGame {
     this.popups.push(new FloatingPopup('-50', traveler.x, traveler.y - 54 * traveler.lane.scale, '#ff5952', 1));
     this.audio.playTravelerHit(traveler.travelerType);
 
-    // Character-specific physical debris & particles!
     if (traveler.travelerType === 'coffee') {
-      // Dropped coffee cup -> splashes onto concourse floor with brown puddle!
       this.floorProps.push(
         new FloorProp({
           type: 'coffee_spill',
@@ -1030,7 +983,6 @@ class APARaiseTheStandardGame {
         );
       }
     } else if (traveler.travelerType === 'suitcase') {
-      // Suitcase pops open — tumbling colorful clothes pop out!
       for (let i = 0; i < 3; i++) {
         this.floorProps.push(
           new FloorProp({
@@ -1044,7 +996,6 @@ class APARaiseTheStandardGame {
         );
       }
     } else if (traveler.travelerType === 'stroller') {
-      // Extra animated pixel tear drops!
       for (let i = 0; i < 10; i++) {
         this.particles.push(
           new Particle(
@@ -1058,7 +1009,6 @@ class APARaiseTheStandardGame {
         );
       }
     } else {
-      // General impact stars
       for (let i = 0; i < 10; i++) {
         this.particles.push(
           new Particle(hx, hy, (Math.random() - 0.5) * 90, -30 - Math.random() * 55, '#ff7369', 2, 0.42)
@@ -1090,7 +1040,6 @@ class APARaiseTheStandardGame {
     this._rafId = requestAnimationFrame(this._boundLoop);
 
     const elapsedMs = ts - this._lastTime;
-    // Cap pacing to ~60fps so 90Hz/120Hz phones stay silky smooth without overheating
     if (elapsedMs < MIN_FRAME_MS) return;
 
     this._lastTime = ts;
@@ -1117,19 +1066,19 @@ class APARaiseTheStandardGame {
       return;
     }
 
-    // Update ambient terminal animations (clouds, tarmac tug, takeoff jet, FIDs board)
     this._updateTerminalAmbience(dt);
 
-    // Smooth keyboard/mouse hand & vertical aim movement during READY & PLAYING
+    // Smooth keyboard/mouse/thumb-pad hand & vertical aim movement during READY & PLAYING
     if (this.state === 'READY' || this.state === 'PLAYING') {
-      const moveSpeed = 305;
-      const aimSpeedY = 175;
-      if (this.keys.left) this.targetHandX = Math.max(22, this.targetHandX - moveSpeed * dt);
-      if (this.keys.right) this.targetHandX = Math.min(GAME_W - 20, this.targetHandX + moveSpeed * dt);
+      const moveSpeed = 240;
+      const aimSpeedY = 195;
+      if (this.keys.left) this.targetHandX = this._clampHandX(this.targetHandX - moveSpeed * dt);
+      if (this.keys.right) this.targetHandX = this._clampHandX(this.targetHandX + moveSpeed * dt);
       if (this.keys.up) this.targetAimY = this._clampAimY(this.targetAimY - aimSpeedY * dt);
       if (this.keys.down) this.targetAimY = this._clampAimY(this.targetAimY + aimSpeedY * dt);
-      this.handX += (this.targetHandX - this.handX) * Math.min(1, dt * 22);
-      this.aimY += (this.targetAimY - this.aimY) * Math.min(1, dt * 22);
+      const lerpFactor = Math.min(1, dt * (this.isThumbAiming ? 30 : 24));
+      this.handX += (this.targetHandX - this.handX) * lerpFactor;
+      this.aimY += (this.targetAimY - this.aimY) * lerpFactor;
     }
 
     if (this.handAnimTimer > 0) this.handAnimTimer = Math.max(0, this.handAnimTimer - dt);
@@ -1141,10 +1090,9 @@ class APARaiseTheStandardGame {
     if (this.finalCallBannerTimer > 0) this.finalCallBannerTimer = Math.max(0, this.finalCallBannerTimer - dt);
     if (this.scorePopTimer > 0) this.scorePopTimer = Math.max(0, this.scorePopTimer - dt);
 
-    // State-specific logic
     if (this.state === 'READY') {
       const stepDur = 0.75;
-      const totalDur = stepDur * 3; // 2.25s: 3 -> 2 -> 1
+      const totalDur = stepDur * 3;
       const num = Math.max(1, 3 - Math.floor(this.stateTimer / stepDur));
       if (num < this.readyCountdownStep) {
         this.readyCountdownStep = num;
@@ -1154,10 +1102,9 @@ class APARaiseTheStandardGame {
         this.state = 'PLAYING';
         this.stateTimer = 0;
         this.audio.startBGM();
-        // Pilots & travelers begin walking onto screen from left/right edges when gameplay begins!
         this._spawnCharacter();
         this._spawnCharacter();
-        this.spawnTimer = 0.22;
+        this.spawnTimer = 0.25;
       }
       return;
     }
@@ -1165,49 +1112,43 @@ class APARaiseTheStandardGame {
     if (this.state === 'PLAYING') {
       this.timeLeft = Math.max(0, this.timeLeft - dt);
 
-      // 10-Second "FINAL BOARDING CALL!" Escalation
       if (!this.finalCallTriggered && this.timeLeft <= 10.0) {
         this.finalCallTriggered = true;
-        this.finalCallBannerTimer = 2.1;
+        this.finalCallBannerTimer = 2.0;
         this.audio.setHurryMode(true);
         this.audio.playPAChime(true);
         this.audio.speak('Final boarding call!', { rate: 1.2, pitch: 1.12, priority: true });
       }
 
-      // Urgent Arcade Countdown Beeps in final 5 seconds
       const secCeil = Math.ceil(this.timeLeft);
       if (secCeil <= 5 && secCeil >= 1 && secCeil < this.lastBeepSecond) {
         this.lastBeepSecond = secCeil;
         this.audio.playCountdownBeep(secCeil === 1);
       }
 
-      // Dynamic Spawning (slightly busier concourse, faster during Final Boarding Call!)
-      const rushMul = this.finalCallTriggered ? 1.28 : 1.0;
+      // Dynamic Spawning tuned for crisp vertical play (max 11 simultaneous on 270px width)
+      const rushMul = this.finalCallTriggered ? 1.24 : 1.0;
       this.spawnTimer -= dt;
-      if (this.spawnTimer <= 0 && this.characters.length < 16) {
+      if (this.spawnTimer <= 0 && this.characters.length < 11) {
         this._spawnCharacter();
-        this.spawnTimer = (this.finalCallTriggered ? 0.31 : 0.41) + Math.random() * 0.20;
+        this.spawnTimer = (this.finalCallTriggered ? 0.36 : 0.48) + Math.random() * 0.22;
       }
 
-      // Update characters
       for (const ch of this.characters) {
         ch.update(dt, rushMul);
       }
       this._compactAlive(this.characters);
 
-      // Update projectiles & check 3D depth hits
       for (const p of this.projectiles) {
         p.update(dt);
         if (p.alive) {
           this._checkProjectileHits(p);
         } else {
-          // Sailed all the way past the far concourse
           this.audio.playMiss();
         }
       }
       this._compactAlive(this.projectiles);
 
-      // Update destructible background props (plants, JET COFFEE sign, trash cans), floor spills, popups, particles
       for (const pl of this.plants) pl.update(dt);
       if (this.coffeeSign) this.coffeeSign.update(dt);
       for (const tc of this.trashCans) tc.update(dt);
@@ -1247,13 +1188,13 @@ class APARaiseTheStandardGame {
     }
 
     if (this.state === 'RESULTS') {
-      if (this.tallyRevealStep < 6) {
+      if (this.tallyRevealStep < 5) {
         this.tallyStepTimer += dt;
-        if (this.tallyStepTimer >= 0.24) {
+        if (this.tallyStepTimer >= 0.22) {
           this.tallyStepTimer = 0;
           this.tallyRevealStep++;
           this.audio.playTallyTick();
-          if (this.tallyRevealStep === 6) {
+          if (this.tallyRevealStep === 5) {
             this.audio.playRaiseTheStandardFanfare();
           }
         }
@@ -1262,30 +1203,28 @@ class APARaiseTheStandardGame {
   }
 
   _updateTerminalAmbience(dt) {
-    // Drifting sky clouds
     for (const c of this.clouds) {
       c.x += c.speed * dt;
-      if (c.x > GAME_W + 40) c.x = -c.w - 10;
+      if (c.x > GAME_W + 30) c.x = -c.w - 10;
     }
-    // Tarmac baggage tug patrolling between airliners
-    this.tugX += this.tugDir * 18 * dt;
-    if (this.tugX > 318) this.tugDir = -1;
-    if (this.tugX < 135) this.tugDir = 1;
 
-    // Occasional distant jet taking off across upper terminal window!
+    this.tugX += this.tugDir * 16 * dt;
+    if (this.tugX > 250) this.tugDir = -1;
+    if (this.tugX < 168) this.tugDir = 1;
+
     if (!this.takeoffJet.active) {
       this.takeoffJet.timer -= dt;
       if (this.takeoffJet.timer <= 0) {
         this.takeoffJet.active = true;
         this.takeoffJet.x = -24;
-        this.takeoffJet.y = 88;
+        this.takeoffJet.y = 132;
       }
     } else {
-      this.takeoffJet.x += 58 * dt;
-      this.takeoffJet.y -= 13 * dt;
-      if (this.takeoffJet.x > GAME_W + 30 || this.takeoffJet.y < 32) {
+      this.takeoffJet.x += 48 * dt;
+      this.takeoffJet.y -= 11 * dt;
+      if (this.takeoffJet.x > GAME_W + 24 || this.takeoffJet.y < 72) {
         this.takeoffJet.active = false;
-        this.takeoffJet.timer = 7 + Math.random() * 5;
+        this.takeoffJet.timer = 6.5 + Math.random() * 5;
       }
     }
 
@@ -1293,7 +1232,7 @@ class APARaiseTheStandardGame {
   }
 
   // ==========================================================================
-  // RENDERING PIPELINE (Crisp Pixel-Aligned 480x270)
+  // RENDERING PIPELINE (Crisp Pixel-Aligned Vertical 270x480)
   // ==========================================================================
 
   _render() {
@@ -1312,45 +1251,34 @@ class APARaiseTheStandardGame {
 
     ctx.save();
 
-    // Subtle arcade impact screen shake
     if (this.screenShake > 0) {
-      const mag = Math.ceil(this.screenShake * 18);
+      const mag = Math.ceil(this.screenShake * 16);
       ctx.translate(
         Math.round((Math.random() - 0.5) * mag),
         Math.round((Math.random() - 0.5) * mag)
       );
     }
 
-    // 1. Pre-baked Airport Terminal Background
+    // 1. Pre-baked Vertical Airport Terminal Background
     ctx.drawImage(this.sprites.terminalBg, 0, 0);
 
-    // 2. Dynamic Window & Terminal Details (Clouds, Jet Takeoff, Tarmac Tug, Beacons, Live FIDs)
+    // 2. Dynamic Window & Terminal Details
     this._renderDynamicTerminalDetails(ctx);
 
-    // 2b. Destructible Back-Wall Props (Potted Palms, JET COFFEE Sign, Trash Cans under DEPART)
-    for (const pl of this.plants) {
-      pl.draw(ctx);
-    }
-    if (this.coffeeSign) {
-      this.coffeeSign.draw(ctx);
-    }
-    for (const tc of this.trashCans) {
-      tc.draw(ctx);
-    }
+    // 2b. Destructible Back-Wall Props
+    for (const pl of this.plants) pl.draw(ctx);
+    if (this.coffeeSign) this.coffeeSign.draw(ctx);
+    for (const tc of this.trashCans) tc.draw(ctx);
 
-    // 3. Depth-Sorted 3-Lane World (Back -> Mid -> Front: Floor Spills, Characters, 3D Projectiles!)
+    // 3. Depth-Sorted 3-Lane World (Back -> Mid -> Front)
     for (let li = 0; li < 3; li++) {
-      // Draw persistent floor props (spilled coffee puddles, flying socks) in this lane
       for (const fp of this.floorProps) {
         if (fp.laneIndex === li) fp.draw(ctx);
       }
-
-      // Draw characters in this lane
       for (const ch of this.characters) {
         if (ch.laneIndex === li) ch.draw(ctx, this.sprites, this.nowSec);
       }
 
-      // Draw projectiles currently travelling in front of this lane
       const zLow = li === 2 ? 0.0 : LANES[li + 1].zCenter;
       const zHigh = li === 0 ? 1.2 : LANES[li].zCenter;
       for (const p of this.projectiles) {
@@ -1370,11 +1298,11 @@ class APARaiseTheStandardGame {
       this._renderFirstPersonHand(ctx);
     }
 
-    // 6. Arcade Screen Edge Flashes (Red penalty flash / Gold streak flash)
+    // 6. Arcade Screen Edge Flashes
     if (this.redFlash > 0) {
       const a = (this.redFlash / 0.34) * 0.45;
       ctx.strokeStyle = `rgba(255, 38, 30, ${a})`;
-      ctx.lineWidth = 14;
+      ctx.lineWidth = 12;
       ctx.strokeRect(0, 0, GAME_W, GAME_H);
     }
     if (this.goldFlash > 0) {
@@ -1383,13 +1311,13 @@ class APARaiseTheStandardGame {
       ctx.fillRect(0, 0, GAME_W, GAME_H);
     }
 
-    // 7. Top Arcade HUD Bar
+    // 7. Simplified 2-Row Top Arcade HUD Bar
     this._renderHUD(ctx);
 
-    // 8. Mid-Screen Banners ("READY / GO!", "FINAL BOARDING CALL!", "RAISE THE STANDARD!", "TIME UP!")
+    // 8. Mid-Screen Banners
     this._renderBanners(ctx);
 
-    // 9. Mission Results Screen Overlay
+    // 9. Single-Column Vertical Mission Results Screen
     if (this.state === 'RESULTS') {
       this._renderResultsScreen(ctx);
     }
@@ -1398,13 +1326,11 @@ class APARaiseTheStandardGame {
   }
 
   _renderDynamicTerminalDetails(ctx) {
-    // Drifting clouds & distant takeoff jet clipped strictly to the 3 exterior window bays
-    // (behind interior pillars at x=134..190 & 304..360 and below hanging gate signs at y<=54!)
+    // Drifting clouds & distant takeoff jet clipped strictly to Left & Right window bays
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, 56, 134, 42);
-    ctx.rect(190, 56, 114, 42);
-    ctx.rect(360, 56, GAME_W - 360, 42);
+    ctx.rect(0, 76, 107, 68);
+    ctx.rect(163, 76, GAME_W - 163, 68);
     ctx.clip();
 
     for (const c of this.clouds) {
@@ -1413,7 +1339,6 @@ class APARaiseTheStandardGame {
       ctx.fillRect(Math.round(c.x + 6), c.y - 3, c.w - 14, 4);
     }
 
-    // Distant Jetliner Taking Off!
     if (this.takeoffJet.active) {
       const jx = Math.round(this.takeoffJet.x);
       const jy = Math.round(this.takeoffJet.y);
@@ -1421,92 +1346,92 @@ class APARaiseTheStandardGame {
       ctx.fillRect(jx, jy, 12, 2);
       ctx.fillRect(jx + 4, jy - 2, 5, 2);
       ctx.fillStyle = '#e32e24';
-      ctx.fillRect(jx, jy - 2, 3, 2); // tail fin
+      ctx.fillRect(jx, jy - 2, 3, 2);
       ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-      ctx.fillRect(jx - 14, jy + 1, 13, 1); // contrail
+      ctx.fillRect(jx - 14, jy + 1, 13, 1);
     }
     ctx.restore();
 
     // Blinking Red Anti-Collision Aviation Beacons on Parked Airliners
     if (Math.floor(this.nowSec * 3.2) % 2 === 0) {
       ctx.fillStyle = '#ff2a2a';
-      ctx.fillRect(46, 82, 2, 2);
-      ctx.fillRect(428, 81, 2, 2);
+      ctx.fillRect(12, 132, 2, 2);
+      ctx.fillRect(256, 131, 2, 2);
       ctx.fillStyle = 'rgba(255, 60, 60, 0.45)';
-      ctx.fillRect(45, 81, 4, 4);
-      ctx.fillRect(427, 80, 4, 4);
+      ctx.fillRect(11, 131, 4, 4);
+      ctx.fillRect(255, 130, 4, 4);
     }
 
-    // Moving Yellow Tarmac Baggage Tug outside windows (clipped between pillars)
+    // Moving Yellow Tarmac Baggage Tug outside right window bay
     ctx.save();
     ctx.beginPath();
-    ctx.rect(190, 106, 114, 18);
+    ctx.rect(163, 154, GAME_W - 163, 26);
     ctx.clip();
     const tx = Math.round(this.tugX);
     ctx.fillStyle = '#e8b624';
-    ctx.fillRect(tx, 114, 11, 5);
+    ctx.fillRect(tx, 164, 11, 5);
     ctx.fillStyle = '#1f2e47';
-    ctx.fillRect(tx + (this.tugDir === 1 ? 7 : 1), 112, 3, 3);
+    ctx.fillRect(tx + (this.tugDir === 1 ? 7 : 1), 162, 3, 3);
     ctx.fillStyle = '#111';
-    ctx.fillRect(tx + 1, 118, 3, 2);
-    ctx.fillRect(tx + 7, 118, 3, 2);
+    ctx.fillRect(tx + 1, 168, 3, 2);
+    ctx.fillRect(tx + 7, 168, 3, 2);
     ctx.restore();
 
-    // Live Glowing Blue/Amber FIDs Departure Boards on both pillars!
-    const drawFidsContent = (bx, offset) => {
-      const startRow = Math.floor(this.fidsScroll + offset) % this.fidsRows.length;
-      for (let i = 0; i < 3; i++) {
-        const row = this.fidsRows[(startRow + i) % this.fidsRows.length];
-        const ry = 85 + i * 10;
-        const isUrgent = this.finalCallTriggered;
-        ctx.fillStyle = i % 2 === 0 ? '#0d1b36' : '#11254a';
-        ctx.fillRect(bx + 5, ry - 1, 46, 9);
-        drawPixelText(ctx, row.flt.slice(2), bx + 6, ry, {
-          scale: 1,
-          color: '#7cd4ff',
-        });
-        const statusTxt = isUrgent ? (Math.floor(this.nowSec * 6) % 2 === 0 ? 'FNL' : 'NOW') : row.dst;
-        drawPixelText(ctx, statusTxt, bx + 50, ry, {
-          scale: 1,
-          color: isUrgent ? '#ff5952' : '#ffd84d',
-          align: 'right',
-        });
-      }
-    };
-    drawFidsContent(134, 0);
-    drawFidsContent(304, 3);
+    // Live Glowing Blue/Amber FIDs Departure Board on Central Pillar (x: 107)
+    const bx = 107;
+    const startRow = Math.floor(this.fidsScroll) % this.fidsRows.length;
+    for (let i = 0; i < 3; i++) {
+      const row = this.fidsRows[(startRow + i) % this.fidsRows.length];
+      const ry = 115 + i * 10;
+      const isUrgent = this.finalCallTriggered;
+      ctx.fillStyle = i % 2 === 0 ? '#0d1b36' : '#11254a';
+      ctx.fillRect(bx + 5, ry - 1, 46, 9);
+      drawPixelText(ctx, row.flt.slice(2), bx + 6, ry, {
+        scale: 1,
+        color: '#7cd4ff',
+      });
+      const statusTxt = isUrgent ? (Math.floor(this.nowSec * 6) % 2 === 0 ? 'FNL' : 'NOW') : row.dst;
+      drawPixelText(ctx, statusTxt, bx + 50, ry, {
+        scale: 1,
+        color: isUrgent ? '#ff5952' : '#ffd84d',
+        align: 'right',
+      });
+    }
   }
 
   _renderAimReticle(ctx) {
     const rx = Math.round(this.handX);
     const ry = Math.round(this.aimY);
 
-    // Determine which depth tier the player is currently aiming at (HIGH=FAR, MID=MID, LOW=CLOSE)
-    const elev = Math.max(0, Math.min(1, (206 - this.aimY) / (206 - 138)));
+    const elev = Math.max(0, Math.min(1, (AIM_BOUNDS.lowY - this.aimY) / (AIM_BOUNDS.lowY - AIM_BOUNDS.highY)));
     const targetLaneIdx = elev >= 0.68 ? 0 : elev >= 0.30 ? 1 : 2;
-    const rad = targetLaneIdx === 0 ? 6 : targetLaneIdx === 1 ? 8 : 10;
+    const rad = targetLaneIdx === 0 ? 7 : targetLaneIdx === 1 ? 9 : 11;
 
-    // Check if our aimed (x, y) locks onto an unhit pilot right now!
     const lockedPilot = this.characters.some((c) => {
       if (!c.isPilot || c.hasLanyard) return false;
       const yb = c.getHitYBounds();
-      return Math.abs(c.x - rx) <= c.getHitWidth() + 4 && ry >= yb.top && ry <= yb.bottom;
+      return Math.abs(c.x - rx) <= c.getHitWidth() + 5 && ry >= yb.top && ry <= yb.bottom;
     });
 
-    // Subtle dotted arc preview from player's hand up to the aimed crosshair
-    const startY = 236 - Math.round((elev - 0.5) * 10);
-    const loft = 6 + elev * 22;
-    ctx.fillStyle = lockedPilot ? 'rgba(255, 218, 71, 0.45)' : 'rgba(130, 212, 255, 0.28)';
-    for (let s = 1; s <= 4; s++) {
-      const u = s / 5;
+    // Dotted arc preview from hand up to crosshair (brighter while sliding thumb!)
+    const startY = 436 - Math.round((elev - 0.5) * 14);
+    const loft = 10 + elev * 28;
+    const arcAlpha = this.isThumbAiming ? 0.65 : 0.35;
+    ctx.fillStyle = lockedPilot ? `rgba(255, 218, 71, ${arcAlpha + 0.15})` : `rgba(130, 212, 255, ${arcAlpha})`;
+    for (let s = 1; s <= 5; s++) {
+      const u = s / 6;
       const persp = 1 - Math.pow(1 - u, 2.0);
       const dy = Math.round(startY + (ry - startY) * persp - Math.sin(u * Math.PI) * loft);
       ctx.fillRect(rx - 1, dy, 2, 2);
     }
 
-    // Crisp arcade corner-bracket crosshair tracking exact (rx, ry)!
-    ctx.strokeStyle = lockedPilot ? 'rgba(255, 218, 71, 0.95)' : 'rgba(130, 212, 255, 0.85)';
-    ctx.lineWidth = 1;
+    // Crisp arcade corner-bracket crosshair
+    ctx.strokeStyle = lockedPilot
+      ? 'rgba(255, 218, 71, 0.98)'
+      : this.isThumbAiming
+      ? 'rgba(165, 232, 255, 0.96)'
+      : 'rgba(130, 212, 255, 0.85)';
+    ctx.lineWidth = this.isThumbAiming || lockedPilot ? 1.5 : 1;
     const arm = Math.max(3, Math.round(rad * 0.45));
     ctx.beginPath();
     ctx.moveTo(rx - rad, ry - arm); ctx.lineTo(rx - rad, ry - rad); ctx.lineTo(rx - arm, ry - rad);
@@ -1528,92 +1453,90 @@ class APARaiseTheStandardGame {
 
     const img = this.sprites.handFrames[frameIdx];
     const swayY = Math.round(Math.sin(this.nowSec * 5.2) * 1.5);
-    const elev = Math.max(0, Math.min(1, (206 - this.aimY) / (206 - 138)));
-    const elevOffsetY = Math.round((0.5 - elev) * 12); // Hand subtly rises when aiming high, lowers when aiming low!
+    const elev = Math.max(0, Math.min(1, (AIM_BOUNDS.lowY - this.aimY) / (AIM_BOUNDS.lowY - AIM_BOUNDS.highY)));
+    const elevOffsetY = Math.round((0.5 - elev) * 14);
     const drawX = Math.round(this.handX - 58);
-    const drawY = GAME_H - img.height + 7 + swayY + elevOffsetY;
+    const drawY = GAME_H - img.height + 6 + swayY + elevOffsetY;
     ctx.drawImage(img, drawX, drawY);
   }
 
   _renderHUD(ctx) {
-    // Crisp 1987 Sega System 16 Top Arcade HUD Bar (y: 0..24)
+    // Simplified, High-Contrast 2-Row Vertical HUD Bar (y: 0..44)
     ctx.fillStyle = '#070f24';
-    ctx.fillRect(0, 0, GAME_W, 24);
+    ctx.fillRect(0, 0, GAME_W, 44);
+    ctx.fillStyle = '#14264d';
+    ctx.fillRect(0, 25, GAME_W, 1);
     ctx.fillStyle = '#1c55b8';
-    ctx.fillRect(0, 23, GAME_W, 1);
+    ctx.fillRect(0, 43, GAME_W, 1);
     ctx.fillStyle = '#e32e24';
-    ctx.fillRect(0, 24, GAME_W, 1);
+    ctx.fillRect(0, 44, GAME_W, 1);
 
-    // 1. SCORE (Left)
-    drawPixelText(ctx, 'SCORE', 12, 3, { scale: 1, color: '#8ab8ff' });
-    const scoreStr = String(this.score).padStart(6, '0');
-    drawPixelText(ctx, scoreStr, 12, 12, {
+    // ROW 1: SCORE (Left) | TIME (Center Pill) | BEST (Right)
+    drawPixelText(ctx, 'SCORE', 8, 3, { scale: 1, color: '#8ab8ff' });
+    drawPixelText(ctx, String(this.score).padStart(6, '0'), 8, 13, {
       scale: 1,
       color: this.scorePopTimer > 0 ? '#ffd447' : '#ffffff',
       shadow: '#000',
     });
 
-    // 2. STREAK (Center-Left: 7 Silver Pilot Wings Icons!)
-    drawPixelText(ctx, 'STREAK', 74, 3, { scale: 1, color: '#ffd447' });
-    for (let i = 0; i < STREAK_TARGET; i++) {
-      const lit = i < this.streakPips;
-      const icon = lit ? this.sprites.streakIcons.on : this.sprites.streakIcons.off;
-      ctx.drawImage(icon, 74 + i * 17, 12, 16, 9);
-    }
-    if (this.streak >= STREAK_TARGET) {
-      drawPixelText(ctx, `X${this.streak}`, 194, 13, { scale: 1, color: '#6eff8e' });
-    }
-
-    // 3. COUNTDOWN TIMER (Prominent Center!)
     const isUrgent = this.timeLeft <= 5.0 && this.state === 'PLAYING';
     const pulseRed = isUrgent && Math.floor(this.nowSec * 10) % 2 === 0;
 
     ctx.fillStyle = pulseRed ? '#751010' : '#0f1f45';
-    ctx.fillRect(216, 2, 76, 20);
+    ctx.fillRect(99, 2, 72, 21);
     ctx.strokeStyle = pulseRed ? '#ff5952' : '#4379db';
     ctx.lineWidth = 1;
-    ctx.strokeRect(216.5, 2.5, 75, 19);
+    ctx.strokeRect(99.5, 2.5, 71, 20);
 
-    drawPixelText(ctx, 'TIME', 254, 3, { scale: 1, color: pulseRed ? '#ffd447' : '#8ab8ff', align: 'center' });
-    const timeStr = this.timeLeft.toFixed(1).padStart(4, '0');
-    drawPixelText(ctx, timeStr, 254, 12, {
+    drawPixelText(ctx, 'TIME', 135, 4, { scale: 1, color: pulseRed ? '#ffd447' : '#8ab8ff', align: 'center' });
+    drawPixelText(ctx, this.timeLeft.toFixed(1).padStart(4, '0'), 135, 13, {
       scale: 1,
       color: isUrgent ? (pulseRed ? '#ffffff' : '#ff4d45') : '#ffe866',
       align: 'center',
       shadow: '#000',
     });
 
-    // 4. HI-SCORE (Right)
-    drawPixelText(ctx, 'HI-SCORE', GAME_W - 12, 3, { scale: 1, color: '#ff8a80', align: 'right' });
+    drawPixelText(ctx, 'BEST', GAME_W - 8, 3, { scale: 1, color: '#ff8a80', align: 'right' });
     const dispHi = Math.max(this.hiScore, this.score);
-    drawPixelText(ctx, String(dispHi).padStart(6, '0'), GAME_W - 12, 12, {
+    drawPixelText(ctx, String(dispHi).padStart(6, '0'), GAME_W - 8, 13, {
       scale: 1,
       color: '#ffd447',
       align: 'right',
     });
+
+    // ROW 2: STREAK + 7 Silver Pilot Wings Icons
+    drawPixelText(ctx, 'STREAK', 10, 31, { scale: 1, color: '#ffd447' });
+    for (let i = 0; i < STREAK_TARGET; i++) {
+      const lit = i < this.streakPips;
+      const icon = lit ? this.sprites.streakIcons.on : this.sprites.streakIcons.off;
+      ctx.drawImage(icon, 58 + i * 22, 29, 18, 10);
+    }
+    if (this.streak >= STREAK_TARGET) {
+      drawPixelText(ctx, `X${this.streak}`, GAME_W - 10, 31, { scale: 1, color: '#6eff8e', align: 'right' });
+    }
   }
 
   _renderBanners(ctx) {
-    // 1. "PREPARE TO LAUNCH!" + 3, 2, 1 Countdown Banner
+    // 1. "GET READY!" + 3, 2, 1 Countdown Banner
     if (this.state === 'READY') {
       const stepDur = 0.75;
       const num = Math.max(1, 3 - Math.floor(this.stateTimer / stepDur));
       const beatFrac = (this.stateTimer % stepDur) / stepDur;
       const popScale = 1 + Math.max(0, 1 - beatFrac * 4.5) * 0.28;
 
-      const bw = 248;
-      const bh = 72;
+      const bw = 224;
+      const bh = 76;
       const bx = Math.round(GAME_W / 2 - bw / 2);
-      const by = 84;
+      const by = 148;
 
-      ctx.fillStyle = 'rgba(7, 15, 36, 0.88)';
+      ctx.fillStyle = 'rgba(7, 15, 36, 0.90)';
       ctx.fillRect(bx, by, bw, bh);
       ctx.fillStyle = num === 1 ? '#e32e24' : '#1c55b8';
       ctx.fillRect(bx, by, bw, 3);
       ctx.fillStyle = num === 1 ? '#ffd447' : '#e32e24';
       ctx.fillRect(bx, by + bh - 3, bw, 3);
 
-      drawPixelText(ctx, 'PREPARE TO LAUNCH!', GAME_W / 2, by + 10, {
+      drawPixelText(ctx, 'GET READY!', GAME_W / 2, by + 11, {
         scale: 2,
         color: '#80d4ff',
         outline: '#060c1c',
@@ -1622,7 +1545,7 @@ class APARaiseTheStandardGame {
 
       const numColor = num === 3 ? '#ffffff' : num === 2 ? '#ffe552' : '#ff5952';
       ctx.save();
-      ctx.translate(GAME_W / 2, by + 46);
+      ctx.translate(GAME_W / 2, by + 48);
       ctx.scale(popScale, popScale);
       drawPixelText(ctx, String(num), 0, -14, {
         scale: 4,
@@ -1633,62 +1556,62 @@ class APARaiseTheStandardGame {
       ctx.restore();
     }
 
-    // 2. 7-IN-A-ROW "RAISE THE STANDARD!" CELEBRATION BANNER!
+    // 2. 7-IN-A-ROW "RAISE THE STANDARD!" CELEBRATION BANNER
     if (this.rtsBannerTimer > 0) {
       const t = this.nowSec;
       const flash = Math.floor(t * 14) % 2 === 0;
       const slideIn = Math.min(1, (2.05 - this.rtsBannerTimer) * 7);
-      const y = Math.round(30 + (1 - slideIn) * -32);
+      const y = Math.round(52 + (1 - slideIn) * -36);
 
-      // Patriotic Red/White/Blue Ribbon Bar
-      ctx.fillStyle = 'rgba(7, 16, 40, 0.92)';
-      ctx.fillRect(44, y, GAME_W - 88, 36);
+      ctx.fillStyle = 'rgba(7, 16, 40, 0.94)';
+      ctx.fillRect(10, y, GAME_W - 20, 44);
       ctx.fillStyle = flash ? '#e32e24' : '#1c55b8';
-      ctx.fillRect(44, y, GAME_W - 88, 3);
+      ctx.fillRect(10, y, GAME_W - 20, 3);
       ctx.fillStyle = flash ? '#1c55b8' : '#e32e24';
-      ctx.fillRect(44, y + 33, GAME_W - 88, 3);
+      ctx.fillRect(10, y + 41, GAME_W - 20, 3);
 
-      // Mini APA Logos flanking the banner!
-      drawApaLogo(ctx, 50, y + 7, 0.68);
-      drawApaLogo(ctx, GAME_W - 76, y + 7, 0.68);
-
-      drawPixelText(ctx, 'RAISE THE STANDARD!', GAME_W / 2, y + 6, {
+      drawPixelText(ctx, 'RAISE THE STANDARD!', GAME_W / 2, y + 9, {
         scale: 2,
         color: flash ? '#ffe659' : '#ffffff',
         outline: '#0a1430',
         align: 'center',
       });
-      drawPixelText(ctx, '7-PILOT STREAK!  +250 BONUS PTS', GAME_W / 2, y + 23, {
+      drawPixelText(ctx, '7 STREAK!  +250 BONUS', GAME_W / 2, y + 29, {
         scale: 1,
         color: '#7cd8ff',
         align: 'center',
       });
     }
 
-    // 3. 10-Second "FINAL BOARDING CALL!" Flash Banner
+    // 3. 10-Second "FINAL CALL!" Flash Banner
     if (this.finalCallBannerTimer > 0 && this.rtsBannerTimer <= 0) {
       const flash = Math.floor(this.nowSec * 12) % 2 === 0;
-      ctx.fillStyle = flash ? 'rgba(180, 24, 18, 0.9)' : 'rgba(12, 24, 56, 0.9)';
-      ctx.fillRect(76, 36, GAME_W - 152, 26);
+      ctx.fillStyle = flash ? 'rgba(180, 24, 18, 0.92)' : 'rgba(12, 24, 56, 0.92)';
+      ctx.fillRect(22, 56, GAME_W - 44, 38);
       ctx.fillStyle = '#ffd447';
-      ctx.fillRect(76, 36, GAME_W - 152, 2);
-      ctx.fillRect(76, 60, GAME_W - 152, 2);
-      drawPixelText(ctx, 'FINAL BOARDING CALL!', GAME_W / 2, 43, {
+      ctx.fillRect(22, 56, GAME_W - 44, 2);
+      ctx.fillRect(22, 92, GAME_W - 44, 2);
+      drawPixelText(ctx, 'FINAL CALL!', GAME_W / 2, 62, {
         scale: 2,
         color: flash ? '#fff699' : '#ff7066',
         outline: '#070c1a',
+        align: 'center',
+      });
+      drawPixelText(ctx, '10 SECONDS LEFT', GAME_W / 2, 81, {
+        scale: 1,
+        color: '#ffffff',
         align: 'center',
       });
     }
 
     // 4. TIME UP! Banner
     if (this.state === 'TIMEUP') {
-      ctx.fillStyle = 'rgba(8, 14, 32, 0.9)';
-      ctx.fillRect(110, 100, 260, 44);
+      ctx.fillStyle = 'rgba(8, 14, 32, 0.92)';
+      ctx.fillRect(35, 174, 200, 48);
       ctx.fillStyle = '#e32e24';
-      ctx.fillRect(110, 100, 260, 3);
-      ctx.fillRect(110, 141, 260, 3);
-      drawPixelText(ctx, 'TIME UP!', GAME_W / 2, 112, {
+      ctx.fillRect(35, 174, 200, 3);
+      ctx.fillRect(35, 219, 200, 3);
+      drawPixelText(ctx, 'TIME UP!', GAME_W / 2, 188, {
         scale: 3,
         color: '#ffe552',
         outline: '#080e20',
@@ -1698,127 +1621,42 @@ class APARaiseTheStandardGame {
   }
 
   // ==========================================================================
-  // SHINOBI-INSPIRED MISSION RESULTS SCREEN
+  // VERTICAL SINGLE-COLUMN MISSION RESULTS SCREEN
   // ==========================================================================
 
   _getAviationRank() {
-    if (this.score >= 3200) return { id: 'captain',           title: 'CAPTAIN',             color: '#ffd447' };
-    if (this.score >= 3000) return { id: 'check_airman',      title: 'CHECK AIRMAN',        color: '#52e5ff' };
-    if (this.score >= 2700) return { id: 'first_officer',     title: 'FIRST OFFICER',       color: '#6eff8e' };
-    if (this.score >= 2100) return { id: 'turbulence_dodger', title: 'TURBULENCE DODGER',   color: '#c29eff' };
-    if (this.score >= 1400) return { id: 'sim_trainee',       title: 'SIM TRAINEE',         color: '#78d4ff' };
-    if (this.score >= 400)  return { id: 'tarmac_wand',       title: 'TARMAC WAND WIGGLER', color: '#ff9e59' };
-    return                         { id: 'lost_carry_on',     title: 'LOST CARRY-ON',       color: '#d0dced' };
+    if (this.score >= 3200) return { id: 'captain',           title: 'CAPTAIN',           color: '#ffd447' };
+    if (this.score >= 3000) return { id: 'check_airman',      title: 'CHECK AIRMAN',      color: '#52e5ff' };
+    if (this.score >= 2700) return { id: 'first_officer',     title: 'FIRST OFFICER',     color: '#6eff8e' };
+    if (this.score >= 2100) return { id: 'turbulence_dodger', title: 'TURBULENCE DODGER', color: '#c29eff' };
+    if (this.score >= 1400) return { id: 'sim_trainee',       title: 'SIM TRAINEE',       color: '#78d4ff' };
+    if (this.score >= 400)  return { id: 'tarmac_wand',       title: 'WAND WIGGLER',      color: '#ff9e59' };
+    return                         { id: 'lost_carry_on',     title: 'LOST CARRY-ON',     color: '#d0dced' };
   }
 
   _renderResultsScreen(ctx) {
-    // Deep semi-opaque Sega arcade tally panel over terminal
-    ctx.fillStyle = 'rgba(5, 10, 24, 0.88)';
+    ctx.fillStyle = 'rgba(5, 10, 24, 0.90)';
     ctx.fillRect(0, 0, GAME_W, GAME_H);
 
-    // Outer metallic arcade border frame
+    // Outer vertical arcade panel frame
     ctx.fillStyle = '#0c1836';
-    ctx.fillRect(22, 14, GAME_W - 44, GAME_H - 28);
+    ctx.fillRect(10, 10, GAME_W - 20, GAME_H - 20);
     ctx.strokeStyle = '#336bd6';
     ctx.lineWidth = 2;
-    ctx.strokeRect(23, 15, GAME_W - 46, GAME_H - 30);
+    ctx.strokeRect(11, 11, GAME_W - 22, GAME_H - 22);
     ctx.fillStyle = '#e32e24';
-    ctx.fillRect(24, 16, GAME_W - 48, 3);
+    ctx.fillRect(12, 12, GAME_W - 24, 3);
 
-    // --- Left Column: Tally Breakdown + Enlarged Final Score ---
-    const lx = 40;
-    const rx = 276;
-    const acc = this.throwsTotal > 0 ? Math.round((this.pilotsHit / this.throwsTotal) * 100) : 0;
-
-    const rows = [
-      { label: 'PILOTS LANYARDED', val: `${this.pilotsHit} (+${this.pilotPoints})`, col: '#6eff8e' },
-      { label: 'TRAVELERS HIT', val: `${this.travelersHit} X -50`, col: this.travelersHit > 0 ? '#ff6961' : '#8ab8ff' },
-      { label: 'RAISE THE STANDARD', val: `${this.rtsBonuses} X 250`, col: '#ffd447' },
-      { label: 'BEST STREAK', val: `${this.bestStreak} IN A ROW`, col: '#78d4ff' },
-      { label: 'ACCURACY', val: `${acc}%`, col: '#ffffff' },
-    ];
-
-    for (let i = 0; i < rows.length; i++) {
-      if (this.tallyRevealStep <= i) continue;
-      const ry = 32 + i * 20;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(20, 44, 96, 0.45)' : 'rgba(12, 26, 58, 0.45)';
-      ctx.fillRect(lx - 6, ry - 4, 246, 16);
-      drawPixelText(ctx, rows[i].label, lx, ry, { scale: 1, color: '#cfe0fa' });
-      drawPixelText(ctx, rows[i].val, rx, ry, { scale: 1, color: rows[i].col, align: 'right' });
-    }
-
-    // Enlarged Final Score Box
-    if (this.tallyRevealStep >= 6) {
-      const boxX = lx - 6;
-      const boxY = 134;
-      const boxW = 246;
-      const boxH = 80;
-      const boxCx = boxX + Math.round(boxW / 2);
-
-      ctx.fillStyle = '#112759';
-      ctx.fillRect(boxX, boxY, boxW, boxH);
-      ctx.fillStyle = '#ffd447';
-      ctx.fillRect(boxX, boxY, boxW, 2);
-      ctx.fillRect(boxX, boxY + boxH - 2, boxW, 2);
-
-      drawPixelText(ctx, 'FINAL SCORE', boxCx, boxY + 9, {
-        scale: 1,
-        color: '#8cc4ff',
-        align: 'center',
-      });
-
-      // Large, bold scale-3 Final Score digits!
-      drawPixelText(ctx, String(this.score).padStart(6, '0'), boxCx, boxY + 25, {
-        scale: 3,
-        color: '#ffffff',
-        outline: '#070e21',
-        shadow: '#040814',
-        align: 'center',
-      });
-
-      // "NEW HI-SCORE!" blinks red ON and OFF cleanly
-      if (this.newHiScore) {
-        if (Math.floor(this.nowSec * 3.5) % 2 === 0) {
-          drawPixelText(ctx, 'NEW HI-SCORE!', boxCx, boxY + 60, {
-            scale: 1,
-            color: '#ff332b',
-            outline: '#1f0404',
-            align: 'center',
-          });
-        }
-      } else {
-        drawPixelText(ctx, `HI-SCORE: ${String(this.hiScore).padStart(6, '0')}`, boxCx, boxY + 60, {
-          scale: 1,
-          color: '#ffd447',
-          align: 'center',
-        });
-      }
-    }
-
-    // --- Right Column: Ranking + Custom Rank Icon + Top 5 High Scores ---
-    const badgeCx = 368;
+    const cx = GAME_W / 2;
     const rank = this._getAviationRank();
 
-    // Right Card Panel
-    ctx.fillStyle = '#09132b';
-    ctx.fillRect(298, 28, 142, 186);
-    ctx.strokeStyle = '#e32e24';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(298.5, 28.5, 141, 185);
+    // 1. RANK BADGE HEADER (y: 22..96)
+    drawPixelText(ctx, 'RANK', cx, 22, { scale: 1, color: '#8ab8ff', align: 'center' });
 
-    // 1. Ranking Header + Rank Title + Bespoke 16-Bit Pixel-Art Rank Icon (Upper Half: y 34..94)
-    drawPixelText(ctx, 'RANKING', badgeCx, 35, { scale: 1, color: '#8ab8ff', align: 'center' });
-    drawPixelText(ctx, rank.title, badgeCx, 47, {
-      scale: 1,
-      color: rank.color,
-      outline: '#060c1c',
-      align: 'center',
-    });
-
-    const iconBoxW = 64;
-    const iconBoxH = 32;
-    const iconBoxX = Math.round(badgeCx - iconBoxW / 2);
-    const iconBoxY = 60;
+    const iconBoxW = 68;
+    const iconBoxH = 34;
+    const iconBoxX = Math.round(cx - iconBoxW / 2);
+    const iconBoxY = 34;
     ctx.fillStyle = '#11224a';
     ctx.fillRect(iconBoxX, iconBoxY, iconBoxW, iconBoxH);
     ctx.strokeStyle = '#2d57a8';
@@ -1829,33 +1667,106 @@ class APARaiseTheStandardGame {
     if (rankIcon) {
       ctx.drawImage(
         rankIcon,
-        Math.round(badgeCx - rankIcon.width / 2),
+        Math.round(cx - rankIcon.width / 2),
         Math.round(iconBoxY + (iconBoxH - rankIcon.height) / 2)
       );
     }
 
-    // Divider between Ranking and Top 5 High Scores
-    ctx.fillStyle = '#2b477d';
-    ctx.fillRect(308, 97, 122, 1);
+    const titleScale = rank.title.length <= 15 ? 2 : 1;
+    drawPixelText(ctx, rank.title, cx, titleScale === 2 ? 75 : 79, {
+      scale: titleScale,
+      color: rank.color,
+      outline: '#060c1c',
+      align: 'center',
+    });
 
-    // 2. Top 5 High Scores Leaderboard (Lower Half: y 104..208)
-    drawPixelText(ctx, 'TOP 5 HIGH SCORES', badgeCx, 104, {
+    // 2. FINAL SCORE HERO BOX (y: 98..168)
+    const boxX = 20;
+    const boxY = 98;
+    const boxW = GAME_W - 40;
+    const boxH = 70;
+    ctx.fillStyle = '#112759';
+    ctx.fillRect(boxX, boxY, boxW, boxH);
+    ctx.fillStyle = '#ffd447';
+    ctx.fillRect(boxX, boxY, boxW, 2);
+    ctx.fillRect(boxX, boxY + boxH - 2, boxW, 2);
+
+    drawPixelText(ctx, 'FINAL SCORE', cx, boxY + 8, {
+      scale: 1,
+      color: '#8cc4ff',
+      align: 'center',
+    });
+
+    drawPixelText(ctx, String(this.score).padStart(6, '0'), cx, boxY + 22, {
+      scale: 3,
+      color: '#ffffff',
+      outline: '#070e21',
+      shadow: '#040814',
+      align: 'center',
+    });
+
+    if (this.newHiScore) {
+      if (Math.floor(this.nowSec * 3.5) % 2 === 0) {
+        drawPixelText(ctx, 'NEW BEST SCORE!', cx, boxY + 52, {
+          scale: 1,
+          color: '#ff4940',
+          outline: '#1f0404',
+          align: 'center',
+        });
+      }
+    } else {
+      drawPixelText(ctx, `BEST: ${String(this.hiScore).padStart(6, '0')}`, cx, boxY + 52, {
+        scale: 1,
+        color: '#ffd447',
+        align: 'center',
+      });
+    }
+
+    // 3. SIMPLIFIED COMPACT TALLY (y: 178..252)
+    const lx = 26;
+    const rx = GAME_W - 26;
+    const acc = this.throwsTotal > 0 ? Math.round((this.pilotsHit / this.throwsTotal) * 100) : 0;
+
+    const rows = [
+      { label: 'PILOTS',       val: `${this.pilotsHit} (+${this.pilotPoints})`, col: '#6eff8e' },
+      { label: 'TRAVELERS',    val: `${this.travelersHit} (-${this.travelersHit * 50})`, col: this.travelersHit > 0 ? '#ff6961' : '#8ab8ff' },
+      { label: 'STREAK BONUS', val: `${this.rtsBonuses} (+${this.rtsBonuses * 250})`, col: '#ffd447' },
+      { label: 'ACCURACY',     val: `${acc}%  MAX ${this.bestStreak}`, col: '#78d4ff' },
+    ];
+
+    for (let i = 0; i < rows.length; i++) {
+      if (this.tallyRevealStep <= i) continue;
+      const ry = 180 + i * 18;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(20, 44, 96, 0.48)' : 'rgba(12, 26, 58, 0.48)';
+      ctx.fillRect(20, ry - 4, GAME_W - 40, 15);
+      drawPixelText(ctx, rows[i].label, lx, ry, { scale: 1, color: '#cfe0fa' });
+      drawPixelText(ctx, rows[i].val, rx, ry, { scale: 1, color: rows[i].col, align: 'right' });
+    }
+
+    // 4. TOP 5 SCORES LEADERBOARD (y: 260..366)
+    ctx.fillStyle = '#09132b';
+    ctx.fillRect(20, 258, GAME_W - 40, 108);
+    ctx.strokeStyle = '#2d57a8';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(20.5, 258.5, GAME_W - 41, 107);
+
+    drawPixelText(ctx, 'TOP 5 SCORES', cx, 265, {
       scale: 1,
       color: '#ffd447',
       align: 'center',
     });
 
     for (let i = 0; i < 5; i++) {
-      const ry = 120 + i * 17;
+      const ry = 281 + i * 16;
       const val = this.topScores[i];
       const isCurrent = i === this.lastRankIndex;
 
       if (isCurrent) {
         ctx.fillStyle = 'rgba(28, 85, 184, 0.48)';
-        ctx.fillRect(305, ry - 3, 128, 13);
+        ctx.fillRect(26, ry - 3, GAME_W - 52, 13);
       } else if (i % 2 === 0) {
-        ctx.fillStyle = 'rgba(18, 36, 78, 0.38)';
-        ctx.fillRect(305, ry - 3, 128, 13);
+        ctx.fillStyle = 'rgba(18, 36, 78, 0.36)';
+        ctx.fillRect(26, ry - 3, GAME_W - 52, 13);
       }
 
       const rankColor = isCurrent ? '#6eff8e' : i === 0 ? '#ffd447' : '#8ab8ff';
@@ -1866,21 +1777,20 @@ class APARaiseTheStandardGame {
         : '#485f8c';
 
       const prefix = isCurrent ? `>${i + 1}.` : ` ${i + 1}.`;
-      drawPixelText(ctx, prefix, 309, ry, { scale: 1, color: rankColor });
+      drawPixelText(ctx, prefix, 32, ry, { scale: 1, color: rankColor });
       drawPixelText(
         ctx,
         val ? String(val).padStart(6, '0') : '------',
-        428,
+        GAME_W - 32,
         ry,
         { scale: 1, color: valColor, align: 'right' }
       );
     }
 
-    // Interactive HTML PLAY AGAIN / MENU buttons (#resultsMenuOverlay) sit cleanly below the tally
+    // Bottom zone (y: 374..468) intentionally open for thumb-reachable HTML PLAY AGAIN / MENU overlay!
   }
 }
 
-// Launch safely whether DOMContentLoaded has already fired or not
 function bootGame() {
   if (!window.__apaGame) {
     window.__apaGame = new APARaiseTheStandardGame();

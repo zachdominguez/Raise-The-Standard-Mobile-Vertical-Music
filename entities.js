@@ -6,13 +6,21 @@
 window.APA = window.APA || {};
 const { GAME_W, drawPixelText } = window.APA;
 
+const AIM_BOUNDS = {
+  minY: 172,
+  maxY: 366,
+  defaultY: 288,
+  lowY: 350,
+  highY: 228,
+};
+
 const LANES = [
-  // Lane 0: Far background near terminal windows
-  { index: 0, yBase: 164, scale: 0.58, zCenter: 0.90, zMin: 0.78, zMax: 1.00, speedMul: 0.74 },
-  // Lane 1: Mid-ground concourse walkway
-  { index: 1, yBase: 198, scale: 0.80, zCenter: 0.62, zMin: 0.50, zMax: 0.74, speedMul: 0.98 },
-  // Lane 2: Foreground near player
-  { index: 2, yBase: 240, scale: 1.08, zCenter: 0.34, zMin: 0.22, zMax: 0.46, speedMul: 1.24 },
+  // Lane 0: Far background near terminal windows (+125 FAR!)
+  { index: 0, yBase: 256, scale: 0.62, zCenter: 0.90, zMin: 0.78, zMax: 1.00, speedMul: 0.56 },
+  // Lane 1: Mid-ground concourse walkway (+100)
+  { index: 1, yBase: 318, scale: 0.86, zCenter: 0.62, zMin: 0.50, zMax: 0.74, speedMul: 0.74 },
+  // Lane 2: Foreground near player (+50)
+  { index: 2, yBase: 388, scale: 1.12, zCenter: 0.34, zMin: 0.22, zMax: 0.46, speedMul: 0.94 },
 ];
 
 const TRAVELER_TYPES = ['coffee', 'stroller', 'suitcase', 'tourist', 'phone', 'wheelchair'];
@@ -43,10 +51,10 @@ class Character {
     this.bubbleColor = '#ffffff';
     this.alive = true;
 
-    // Randomly select ~38% of travelers to stop mid-terminal, pause, and turn around!
-    this.willTurnAround = !isPilot && Math.random() < 0.38;
+    // Randomly select ~35% of travelers to stop mid-terminal, pause, and turn around!
+    this.willTurnAround = !isPilot && Math.random() < 0.35;
     this.hasTurnedAround = false;
-    this.turnX = 75 + Math.random() * (GAME_W - 150);
+    this.turnX = 48 + Math.random() * (GAME_W - 96);
     this.turnPauseTimer = 0;
     this.turnPauseDuration = 0;
   }
@@ -251,17 +259,18 @@ class Character {
       });
     }
 
-    // Comic Reaction Speech Bubble above hit travelers (unflipped so text reads cleanly!)
+    // Comic Reaction Speech Bubble above hit travelers (unflipped & clamped cleanly inside 270px width!)
     if (this.wasHit && this.bubbleTimer > 0 && this.bubbleText) {
       const bounce = Math.sin(this.hitTimer * 18) * 2;
-      const bx = Math.round(
-        this.x + (this.travelerType === 'stroller' || this.travelerType === 'wheelchair' ? this.dir * 12 * s : 0)
-      );
-      const by = Math.round(drawY - drawH - 12 + bounce);
       const padX = 5;
       const textW = this.bubbleText.length * 6;
       const boxW = textW + padX * 2;
       const boxH = 12;
+      const rawBx = Math.round(
+        this.x + (this.travelerType === 'stroller' || this.travelerType === 'wheelchair' ? this.dir * 10 * s : 0)
+      );
+      const bx = Math.max(Math.ceil(boxW / 2) + 4, Math.min(GAME_W - Math.ceil(boxW / 2) - 4, rawBx));
+      const by = Math.round(drawY - drawH - 12 + bounce);
 
       ctx.fillStyle = '#0c1220';
       ctx.fillRect(bx - Math.round(boxW / 2) - 1, by - 1, boxW + 2, boxH + 2);
@@ -281,18 +290,18 @@ class Character {
 
 // --- 3D Perspective Thrown Lanyard Projectile (Height & Depth Adjustable!) ---
 class LanyardProjectile {
-  constructor(startX, targetX, targetY = 169) {
+  constructor(startX, targetX, targetY = AIM_BOUNDS.defaultY) {
     this.startX = startX;
     this.targetX = targetX;
-    this.targetY = Math.max(114, Math.min(214, targetY));
+    this.targetY = Math.max(AIM_BOUNDS.minY, Math.min(AIM_BOUNDS.maxY, targetY));
 
     // Normalized elevation: 0 = LOW (Close Lane 2), 0.5 = MID (Lane 1), 1 = HIGH (Far Lane 0)
-    this.elev = Math.max(0, Math.min(1, (206 - this.targetY) / (206 - 138)));
+    this.elev = Math.max(0, Math.min(1, (AIM_BOUNDS.lowY - this.targetY) / (AIM_BOUNDS.lowY - AIM_BOUNDS.highY)));
     this.targetZ = 0.34 + this.elev * (0.90 - 0.34);
     this.maxZ = Math.min(1.04, this.targetZ + 0.14);
-    this.loft = 6 + this.elev * 22;
+    this.loft = 10 + this.elev * 28;
 
-    this.startY = 244 - Math.round((this.elev - 0.5) * 10);
+    this.startY = 446 - Math.round((this.elev - 0.5) * 14);
     this.x = startX;
     this.y = this.startY;
     this.z = 0;
@@ -305,7 +314,7 @@ class LanyardProjectile {
 
   update(dt) {
     this.prevZ = this.z;
-    this.z += dt * 2.42; // Crisp Shinobi depth travel speed
+    this.z += dt * 2.45; // Crisp Shinobi depth travel speed
     this.spinFrame += dt * 36; // Fast Shinobi shuriken spin!
 
     const u = this.z / this.targetZ;
@@ -318,7 +327,7 @@ class LanyardProjectile {
     } else {
       // Gentle gravity drop past the aimed depth so low/mid misses don't snipe distant lanes
       const over = u - 1;
-      this.y = this.targetY + over * over * 180 + over * 24;
+      this.y = this.targetY + over * over * 200 + over * 28;
     }
 
     this.trail.push({ x: this.x, y: this.y, scale: this.getScale() });
@@ -330,14 +339,14 @@ class LanyardProjectile {
   }
 
   getScale() {
-    return Math.max(0.28, 1.24 * (1 - 0.68 * Math.min(1, this.z)));
+    return Math.max(0.30, 1.26 * (1 - 0.66 * Math.min(1, this.z)));
   }
 
   draw(ctx, sprites) {
     const scale = this.getScale();
 
     // Subtle ground shadow directly below projectile in perspective
-    const shadowY = 260 + (160 - 260) * Math.min(1, this.z);
+    const shadowY = 468 + (248 - 468) * Math.min(1, this.z);
     ctx.fillStyle = 'rgba(0, 10, 26, 0.28)';
     ctx.fillRect(
       Math.round(this.x - 10 * scale),
@@ -463,9 +472,11 @@ class FloatingPopup {
 
   draw(ctx) {
     const alpha = this.age > 0.65 ? Math.max(0, 1 - (this.age - 0.65) / 0.3) : 1;
+    const halfW = Math.ceil((this.text.length * 6 * this.scale) / 2) + 4;
+    const drawX = Math.max(halfW, Math.min(GAME_W - halfW, this.x));
     ctx.save();
     ctx.globalAlpha = alpha;
-    drawPixelText(ctx, this.text, this.x, this.y, {
+    drawPixelText(ctx, this.text, drawX, this.y, {
       scale: this.scale,
       color: this.color,
       outline: '#091020',
@@ -508,19 +519,19 @@ class Particle {
 // --- Destructible Background Potted Palm Plant (Breaks & Falls on Ground if Hit!) ---
 class PottedPlant {
   constructor(plx) {
-    this.plx = plx;          // Left edge of planter (96, 274, or 448)
-    this.cx = plx + 7;       // Center X (103, 281, or 455)
-    this.baseY = 154;        // Concourse floor base Y
+    this.plx = plx;          // Left edge of planter (88 or 244)
+    this.cx = plx + 7;       // Center X
+    this.baseY = 214;        // Concourse floor base Y
     this.broken = false;
     this.breakAge = 0;
-    this.fallDir = plx > GAME_W - 60 ? -1 : 1; // Rightmost plant falls inward onto floor
+    this.fallDir = plx > GAME_W - 50 ? -1 : 1; // Rightmost plant falls inward onto floor
   }
 
   hit(projX) {
     if (this.broken) return false;
     this.broken = true;
     this.breakAge = 0;
-    if (this.plx <= GAME_W - 60 && this.plx >= 60) {
+    if (this.plx <= GAME_W - 50 && this.plx >= 50) {
       this.fallDir = projX >= this.cx ? -1 : 1;
     }
     return true;
@@ -538,25 +549,25 @@ class PottedPlant {
       ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
     };
     const plx = this.plx;
+    const by = this.baseY;
 
     if (!this.broken) {
       // Intact Brushed-Metal Planter & Lush 16-bit Airport Palm
-      px(plx, 141, 14, 13, '#58667a');
-      px(plx + 2, 142, 10, 11, '#8c9eb5');
-      px(plx + 3, 142, 3, 10, '#c2d2e6');
+      px(plx, by - 13, 14, 13, '#58667a');
+      px(plx + 2, by - 12, 10, 11, '#8c9eb5');
+      px(plx + 3, by - 12, 3, 10, '#c2d2e6');
       // Lush palm fronds
-      px(plx + 5, 132, 4, 10, '#1f6e3c');
-      px(plx - 2, 130, 8, 4, '#2da155');
-      px(plx + 8, 129, 8, 4, '#2da155');
-      px(plx + 1, 125, 12, 5, '#42c46d');
-      px(plx + 4, 122, 6, 4, '#6be08f');
+      px(plx + 5, by - 22, 4, 10, '#1f6e3c');
+      px(plx - 2, by - 24, 8, 4, '#2da155');
+      px(plx + 8, by - 25, 8, 4, '#2da155');
+      px(plx + 1, by - 29, 12, 5, '#42c46d');
+      px(plx + 4, by - 32, 6, 4, '#6be08f');
       return;
     }
 
     // --- BROKEN STATE: Spilled Soil, Shattered Planter Shards & Toppled Palm on the Floor! ---
     const dir = this.fallDir;
     const t = Math.min(1, this.breakAge / 0.34);
-    // Gravity-accelerated topple angle with tiny floor bounce on landing
     let angle = t * t * (Math.PI / 2 - 0.08);
     if (this.breakAge > 0.34 && this.breakAge < 0.50) {
       const b = (this.breakAge - 0.34) / 0.16;
@@ -567,36 +578,30 @@ class PottedPlant {
     const dirtSpread = Math.min(1, this.breakAge / 0.25);
     const dirtW = Math.round(14 + 12 * dirtSpread);
     const dirtX = dir === 1 ? plx + 1 : plx + 13 - dirtW;
-    px(dirtX, 153, dirtW, 4, '#3d2415');
-    px(dirtX + 2, 152, Math.max(6, dirtW - 4), 3, '#5e3922');
-    px(dirtX + 5, 154, Math.max(4, dirtW - 10), 2, '#7a4d30');
+    px(dirtX, by - 1, dirtW, 4, '#3d2415');
+    px(dirtX + 2, by - 2, Math.max(6, dirtW - 4), 3, '#5e3922');
+    px(dirtX + 5, by, Math.max(4, dirtW - 10), 2, '#7a4d30');
 
     // 2. Cracked/shattered lower pot chunks scattered on the ground
     const shardSlide = Math.min(1, this.breakAge / 0.28);
-    // Jagged broken base remnant
-    px(plx + 1, 149, 6, 5, '#58667a');
-    px(plx + 2, 150, 4, 4, '#8c9eb5');
-    px(plx + 2, 150, 2, 3, '#c2d2e6');
-    // Detached broken pot shard knocked outward
+    px(plx + 1, by - 5, 6, 5, '#58667a');
+    px(plx + 2, by - 4, 4, 4, '#8c9eb5');
+    px(plx + 2, by - 4, 2, 3, '#c2d2e6');
     const s1x = plx + 8 + dir * Math.round(6 * shardSlide);
-    px(s1x, 152, 6, 4, '#58667a');
-    px(s1x + 1, 153, 4, 2, '#8c9eb5');
-    // Second small shard flying the opposite way
+    px(s1x, by - 2, 6, 4, '#58667a');
+    px(s1x + 1, by - 1, 4, 2, '#8c9eb5');
     const s2x = plx + 2 - dir * Math.round(5 * shardSlide);
-    px(s2x, 153, 5, 3, '#58667a');
-    px(s2x + 1, 153, 3, 2, '#c2d2e6');
+    px(s2x, by - 1, 5, 3, '#58667a');
+    px(s2x + 1, by - 1, 3, 2, '#c2d2e6');
 
     // 3. Fallen upper broken planter rim + palm tree toppled onto the ground!
     ctx.save();
-    ctx.translate(this.cx + dir * 2, 153);
+    ctx.translate(this.cx + dir * 2, by - 1);
     ctx.rotate(dir * angle);
-    // Broken upper half of pot attached to root ball
     px(-6, -8, 12, 7, '#58667a');
     px(-5, -7, 10, 5, '#8c9eb5');
     px(-4, -7, 3, 4, '#c2d2e6');
-    // Dark exposed root/soil crack line
     px(-5, -2, 10, 2, '#4a2c19');
-    // Lush palm fronds toppled sideways
     px(-2, -19, 4, 11, '#1f6e3c');
     px(-9, -21, 8, 4, '#2da155');
     px(1, -22, 8, 4, '#2da155');
@@ -609,12 +614,12 @@ class PottedPlant {
 // --- Destructible "JET COFFEE" Kiosk Sign (Detaches & Falls Down to the Floor if Hit!) ---
 class JetCoffeeSign {
   constructor() {
-    this.x = 12;
-    this.y = 114;
+    this.x = 10;
+    this.y = 170;
     this.w = 70;
     this.h = 12;
-    this.cx = this.x + this.w / 2; // 47
-    this.cy = this.y + this.h / 2; // 120
+    this.cx = this.x + this.w / 2; // 45
+    this.cy = this.y + this.h / 2; // 176
     this.fallen = false;
     this.vy = 0;
     this.vx = 0;
@@ -643,9 +648,9 @@ class JetCoffeeSign {
     // Keep sign inside left/kiosk floor area
     this.cx = Math.max(38, Math.min(72, this.cx));
 
-    // Floor impact right in front of the coffee counter (y ≈ 150)
-    if (this.cy >= 149) {
-      this.cy = 149;
+    // Floor impact right in front of the coffee counter (y ≈ 209)
+    if (this.cy >= 209) {
+      this.cy = 209;
       if (!this.bounced) {
         this.bounced = true;
         this.vy = -78;
@@ -655,7 +660,6 @@ class JetCoffeeSign {
         this.vy = 0;
         this.vx = 0;
         this.vrot = 0;
-        // Settle crooked on the concourse floor so "JET COFFEE" stays clearly readable!
         this.rot = this.rot >= 0 ? 0.14 : -0.14;
         this.landed = true;
       }
@@ -687,11 +691,11 @@ class JetCoffeeSign {
   }
 }
 
-// --- Destructible Airport Trash Cans Under DEPART Signs (Tip & Spill Trash Out if Hit!) ---
+// --- Destructible Airport Trash Cans Under DEPART Sign (Tips & Spills Trash Out if Hit!) ---
 class AirportTrashCan {
   constructor(cx) {
-    this.cx = cx;      // Centered beneath DEPART pillar (162 or 332)
-    this.baseY = 154;  // Sits flush on concourse floor at base of pillar
+    this.cx = cx;      // Centered beneath central DEPART pillar (135)
+    this.baseY = 214;  // Sits flush on concourse floor at base of pillar
     this.w = 14;
     this.h = 18;
     this.hitState = false;
@@ -714,7 +718,7 @@ class AirportTrashCan {
       y: this.baseY - 12 + (i % 3) * 2,
       vx: this.fallDir * (26 + i * 7 + Math.random() * 18) + (Math.random() - 0.5) * 16,
       vy: -42 - Math.random() * 48,
-      floorY: 154 + (i % 4),
+      floorY: this.baseY + (i % 4),
       bounced: false,
       landed: false,
     }));
@@ -824,6 +828,7 @@ class AirportTrashCan {
 }
 
 Object.assign(window.APA, {
+  AIM_BOUNDS,
   LANES,
   TRAVELER_TYPES,
   Character,

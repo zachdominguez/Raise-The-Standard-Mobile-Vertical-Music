@@ -1,10 +1,10 @@
 // ============================================================================
-// intro.js — 1980s Retro Anime / Sega System 16 Attract Screen
+// intro.js — Vertical 9:16 (270x480) Retro Anime Attract & Simplified Explainer
 // ============================================================================
 
 (function () {
 window.APA = window.APA || {};
-const { GAME_W, GAME_H, drawPixelText, drawApaLogo } = window.APA;
+const { GAME_W, GAME_H, AIM_BOUNDS, drawPixelText, drawApaLogo } = window.APA;
 
 function px(ctx, x, y, w, h, c) {
   ctx.fillStyle = c;
@@ -34,15 +34,15 @@ class IntroScreen {
 
     this.time = 0;
 
-    // Pre-generate subtle kinetic 1980s OVA manga speed-line pulses across the full screen
+    // Pre-generate kinetic 1980s OVA manga speed-line pulses radiating across the vertical poster
     this.speedLines = [];
-    for (let i = 0; i < 34; i++) {
-      const angle = (i / 34) * Math.PI * 2 + (Math.random() - 0.5) * 0.08;
+    for (let i = 0; i < 30; i++) {
+      const angle = (i / 30) * Math.PI * 2 + (Math.random() - 0.5) * 0.08;
       this.speedLines.push({
         angle,
-        dist: 40 + Math.random() * 110,
-        len: 80 + Math.random() * 180,
-        speed: 170 + Math.random() * 240,
+        dist: 36 + Math.random() * 120,
+        len: 70 + Math.random() * 160,
+        speed: 165 + Math.random() * 220,
         width: Math.random() > 0.72 ? 2.0 : 1.0,
         color: i % 4 === 0 ? '#ff6961' : i % 3 === 0 ? '#ffd447' : i % 2 === 0 ? '#5ce1ff' : '#ffffff',
       });
@@ -53,31 +53,28 @@ class IntroScreen {
     this.time += dt;
   }
 
-  draw(ctx, hiScore = 0) {
+  draw(ctx) {
     const t = this.time;
 
-    // --- 1. Full-Screen Continuous 1987 Arcade / 1980s Retro Anime Background ---
-    if (this.menuBgReady) {
-      ctx.drawImage(this.menuBg, 0, 0, GAME_W, GAME_H);
-    } else {
-      if (!this._bgGrad) {
-        const bg = ctx.createLinearGradient(0, 0, GAME_W, GAME_H);
-        bg.addColorStop(0, '#070f24');
-        bg.addColorStop(0.55, '#0d1d47');
-        bg.addColorStop(1, '#122659');
-        this._bgGrad = bg;
-      }
-      ctx.fillStyle = this._bgGrad;
-      ctx.fillRect(0, 0, GAME_W, GAME_H);
+    // --- 1. Deep Vertical Arcade Space-to-Runway Backdrop ---
+    if (!this._bgGrad) {
+      const bg = ctx.createLinearGradient(0, 0, 0, GAME_H);
+      bg.addColorStop(0, '#050b1c');
+      bg.addColorStop(0.35, '#0b1838');
+      bg.addColorStop(0.75, '#09142e');
+      bg.addColorStop(1, '#040814');
+      this._bgGrad = bg;
     }
+    ctx.fillStyle = this._bgGrad;
+    ctx.fillRect(0, 0, GAME_W, GAME_H);
 
-    // --- 2. Subtle Live Animated Speed-Line Energy Streaks across Full 16:9 Scene ---
-    const focalX = 140;
-    const focalY = 118;
+    // --- 2. Live Animated Speed-Line Energy Streaks ---
+    const focalX = GAME_W / 2;
+    const focalY = 232;
     ctx.save();
     for (const sl of this.speedLines) {
-      const travel = (sl.dist + t * sl.speed) % 340;
-      const r0 = 75 + travel;
+      const travel = (sl.dist + t * sl.speed) % 320;
+      const r0 = 58 + travel;
       const r1 = r0 + sl.len;
       const x0 = focalX + Math.cos(sl.angle) * r0;
       const y0 = focalY + Math.sin(sl.angle) * r0;
@@ -85,7 +82,7 @@ class IntroScreen {
       const y1 = focalY + Math.sin(sl.angle) * r1;
 
       ctx.strokeStyle = sl.color;
-      ctx.globalAlpha = 0.14 + 0.14 * Math.sin(t * 7 + sl.angle * 3);
+      ctx.globalAlpha = 0.14 + 0.13 * Math.sin(t * 7 + sl.angle * 3);
       ctx.lineWidth = sl.width;
       ctx.beginPath();
       ctx.moveTo(x0, y0);
@@ -94,47 +91,95 @@ class IntroScreen {
     }
     ctx.restore();
 
-    // Subtle dark atmospheric radial vignette behind the right-side title/menu for crisp readability
-    // without breaking the continuous background art!
-    if (!this._textScrim) {
-      const textScrim = ctx.createRadialGradient(314, 128, 22, 314, 128, 178);
-      textScrim.addColorStop(0, 'rgba(5, 11, 28, 0.56)');
-      textScrim.addColorStop(0.65, 'rgba(5, 11, 28, 0.28)');
-      textScrim.addColorStop(1, 'rgba(5, 11, 28, 0.0)');
-      this._textScrim = textScrim;
-    }
-    ctx.fillStyle = this._textScrim;
-    ctx.fillRect(160, 0, 320, GAME_H);
+    // --- 3. Hero Retro-Anime Pilot Cropped Cleanly for Vertical Portrait Poster ---
+    if (this.menuBgReady) {
+      // Source crop isolates the pilot raising the APA lanyard (0..226 x 0..270)
+      const srcW = 226;
+      const srcH = 270;
+      const dstW = 244;
+      const dstH = 292;
+      const dstX = Math.round((GAME_W - dstW) / 2); // 13
+      const dstY = 128;
 
-    // --- 3. Animated 4-Point Anime Sparkles on Pilot's Silver Wings, Cap Badge, Cuff, Clip & Jet! ---
+      ctx.save();
+      ctx.drawImage(this.menuBg, 0, 0, srcW, srcH, dstX, dstY, dstW, dstH);
+
+      // Subtle side feather so the crop blends invisibly into the vertical navy backdrop
+      if (!this._leftEdgeFade) {
+        const lf = ctx.createLinearGradient(dstX, 0, dstX + 18, 0);
+        lf.addColorStop(0, '#071128');
+        lf.addColorStop(1, 'rgba(7, 17, 40, 0)');
+        this._leftEdgeFade = lf;
+
+        const rf = ctx.createLinearGradient(dstX + dstW - 22, 0, dstX + dstW, 0);
+        rf.addColorStop(0, 'rgba(7, 17, 40, 0)');
+        rf.addColorStop(1, '#071128');
+        this._rightEdgeFade = rf;
+
+        const tf = ctx.createLinearGradient(0, dstY, 0, dstY + 26);
+        tf.addColorStop(0, '#071128');
+        tf.addColorStop(1, 'rgba(7, 17, 40, 0)');
+        this._topEdgeFade = tf;
+
+        const bf = ctx.createLinearGradient(0, 324, 0, 424);
+        bf.addColorStop(0, 'rgba(5, 10, 24, 0)');
+        bf.addColorStop(0.55, 'rgba(5, 10, 24, 0.82)');
+        bf.addColorStop(1, '#050a18');
+        this._botEdgeFade = bf;
+      }
+
+      ctx.fillStyle = this._leftEdgeFade;
+      ctx.fillRect(dstX, dstY, 18, dstH);
+      ctx.fillStyle = this._rightEdgeFade;
+      ctx.fillRect(dstX + dstW - 22, dstY, 22, dstH);
+      ctx.fillStyle = this._topEdgeFade;
+      ctx.fillRect(dstX, dstY, dstW, 26);
+      ctx.fillStyle = this._botEdgeFade;
+      ctx.fillRect(0, 324, GAME_W, GAME_H - 324);
+      ctx.restore();
+    }
+
+    // --- 4. Animated 4-Point Anime Sparkles Mapped to Hero Pilot Details ---
     const drawStarGlint = (sx, sy, phase, sizeScale = 1) => {
       const s = Math.sin(t * 5.2 + phase);
       if (s < 0.15) return;
-      const r = Math.round((3 + s * 6) * sizeScale);
+      const r = Math.round((3 + s * 5) * sizeScale);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(sx - r, sy, r * 2 + 1, 1);
       ctx.fillRect(sx, sy - r, 1, r * 2 + 1);
       ctx.fillStyle = '#ffe56b';
       ctx.fillRect(sx - 1, sy - 1, 3, 3);
     };
-    drawStarGlint(158, 192, 0.0);       // Chest silver wing pin
-    drawStarGlint(56, 82, 2.1);         // Raised silver Captain cuff stripes
-    drawStarGlint(28, 224, 4.0);        // Silver metal swivel clip on lanyard
-    drawStarGlint(128, 86, 1.2);        // Captain hat silver emblem
-    drawStarGlint(424, 173, 3.1, 0.75); // Distant taking-off airliner glint
+    drawStarGlint(184, 334, 0.0, 0.9); // Chest silver wing pin
+    drawStarGlint(74, 217, 2.1, 0.9);  // Raised Captain cuff stripes
+    drawStarGlint(44, 368, 4.0, 0.85); // Lanyard swivel clip
+    drawStarGlint(151, 221, 1.2, 0.9); // Captain hat silver emblem
 
-    // --- 4. Bold Arcade Title Block (Shifted Left: center cx = 314) ---
-    // Exact APA Logo (White "APA" + Crimson Chevron, zero white backing!)
-    drawApaLogo(ctx, 293, 10, 1.06);
+    // --- 5. Clean Top Title Lockup (Simplified & Bold for Vertical Screen) ---
+    const cx = GAME_W / 2;
 
-    // Line 1: Enlarged Metallic Chrome "RAISE THE STANDARD" (tightly locked above "LANYARD LAUNCH")
-    this._drawMetallicTitleLine(ctx, 'RAISE THE STANDARD', 314, 56, 2, t, 0, 'chrome', 1.24, 1.34);
+    // Subtle dark scrim behind top lockup for crisp contrast
+    if (!this._topScrim) {
+      const ts = ctx.createLinearGradient(0, 0, 0, 146);
+      ts.addColorStop(0, 'rgba(4, 9, 22, 0.88)');
+      ts.addColorStop(0.75, 'rgba(4, 9, 22, 0.55)');
+      ts.addColorStop(1, 'rgba(4, 9, 22, 0)');
+      this._topScrim = ts;
+    }
+    ctx.fillStyle = this._topScrim;
+    ctx.fillRect(0, 0, GAME_W, 146);
 
-    // Line 2: ENLARGED, HIGH-ENERGY BRUSH FONT "LANYARD LAUNCH"
-    this._drawBrushTitleLine(ctx, 'LANYARD LAUNCH', 314, 102, t);
+    // APA Chevron Logo centered at top
+    drawApaLogo(ctx, cx - 18, 12, 1.0);
 
-    // Clean Subtitle (no border lines)
-    drawPixelText(ctx, 'ALLIED PILOTS ASSOCIATION', 314, 136, {
+    // Line 1: Metallic Chrome "RAISE THE STANDARD"
+    this._drawMetallicTitleLine(ctx, 'RAISE THE STANDARD', cx, 56, 2, t, 0, 'chrome', 1.06, 1.18);
+
+    // Line 2: High-Energy Brush Script "LANYARD LAUNCH"
+    this._drawBrushTitleLine(ctx, 'LANYARD LAUNCH', cx, 98, t);
+
+    // Concise Subtitle
+    drawPixelText(ctx, 'ALLIED PILOTS ASSOCIATION', cx, 124, {
       scale: 1,
       color: '#dceaff',
       outline: '#040914',
@@ -146,16 +191,15 @@ class IntroScreen {
   _drawBrushTitleLine(ctx, text, cx, cy, t) {
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(-0.042); // Energetic slight upward launch angle!
+    ctx.rotate(-0.036);
 
-    // Auto-fit large exciting Brush font cleanly across the wider title span (cached per font-ready state)
     const fontFamily = '"ArcadeBrush", "Brush Script MT", "Segoe Script", cursive';
     const cacheKey = `${text}:${this.brushFontReady ? 1 : 0}`;
     if (this._brushCacheKey !== cacheKey) {
-      let fontSize = 44;
+      let fontSize = 38;
       ctx.font = `400 ${fontSize}px ${fontFamily}`;
       const measured = ctx.measureText(text).width;
-      const maxW = 294;
+      const maxW = 244;
       if (measured > maxW && measured > 0) {
         fontSize = Math.floor((fontSize * maxW) / measured);
       }
@@ -179,43 +223,43 @@ class IntroScreen {
 
     // 1. Deep arcade 3D drop extrusion
     ctx.fillStyle = '#040814';
-    ctx.fillText(text, 3.2, 4.2);
-    ctx.lineWidth = 6.5;
+    ctx.fillText(text, 2.8, 3.6);
+    ctx.lineWidth = 6.0;
     ctx.strokeStyle = '#040814';
-    ctx.strokeText(text, 3.2, 4.2);
+    ctx.strokeText(text, 2.8, 3.6);
 
     // 2. Fiery crimson mid-shadow layer
-    ctx.lineWidth = 5.5;
+    ctx.lineWidth = 5.0;
     ctx.strokeStyle = '#6e0c09';
-    ctx.strokeText(text, 1.6, 2.4);
+    ctx.strokeText(text, 1.4, 2.0);
 
     // 3. Crisp dark brush-ink outline
-    ctx.lineWidth = 4.8;
+    ctx.lineWidth = 4.2;
     ctx.strokeStyle = '#1b0405';
     ctx.strokeText(text, 0, 0);
 
-    // 4. High-energy fiery gold-to-amber-to-crimson vertical brush gradient fill
+    // 4. Fiery gold-to-crimson vertical brush gradient fill
     ctx.fillStyle = this._brushFillGrad;
     ctx.fillText(text, 0, 0);
 
-    // 5. Crisp bright highlight edge along top of brush strokes
+    // 5. Highlight edge along top of strokes
     ctx.save();
     ctx.beginPath();
-    ctx.rect(-165, -fontSize * 0.55, 330, fontSize * 0.34);
+    ctx.rect(-135, -fontSize * 0.55, 270, fontSize * 0.34);
     ctx.clip();
     ctx.globalAlpha = 0.42;
     ctx.fillStyle = '#ffffff';
     ctx.fillText(text, 0, -0.8);
     ctx.restore();
 
-    // 6. Animated diagonal white-gold sheen sweeping across the brush lettering!
-    const sheenX = ((t * 175) % 400) - 200;
+    // 6. Animated diagonal sheen sweep
+    const sheenX = ((t * 165) % 340) - 170;
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(sheenX, -fontSize * 0.65);
-    ctx.lineTo(sheenX + 26, -fontSize * 0.65);
+    ctx.lineTo(sheenX + 24, -fontSize * 0.65);
     ctx.lineTo(sheenX + 4, fontSize * 0.65);
-    ctx.lineTo(sheenX - 22, fontSize * 0.65);
+    ctx.lineTo(sheenX - 20, fontSize * 0.65);
     ctx.closePath();
     ctx.clip();
     ctx.globalAlpha = 0.72;
@@ -238,28 +282,24 @@ class IntroScreen {
     ctx.translate(cx, y);
     ctx.scale(scaleX, scaleY);
 
-    // Deep arcade 3D extrusion shadow
     drawPixelText(ctx, text, 2, 3, { scale, color: '#060a17', align: 'center' });
     drawPixelText(ctx, text, 1, 2, { scale, color: midShadow, align: 'center' });
-    // Crisp dark outline
     drawPixelText(ctx, text, 0, 0, { scale, color: topColor, outline: outlineColor, align: 'center' });
 
-    // Two-tone metallic split (bright top half, shaded metallic bottom half)
     ctx.save();
     ctx.beginPath();
-    ctx.rect(-150, Math.floor(scale * 3.5), 300, scale * 4);
+    ctx.rect(-135, Math.floor(scale * 3.5), 270, scale * 4);
     ctx.clip();
     drawPixelText(ctx, text, 0, 0, { scale, color: bottomColor, align: 'center' });
     ctx.restore();
 
-    // Animated diagonal metallic sheen highlight sweeping across the title!
-    const sheenPos = ((t * 140 + phaseOffset * 120) % 340) - 170;
+    const sheenPos = ((t * 130 + phaseOffset * 120) % 300) - 150;
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(sheenPos, -2);
-    ctx.lineTo(sheenPos + 16, -2);
+    ctx.lineTo(sheenPos + 14, -2);
     ctx.lineTo(sheenPos + 4, scale * 7 + 2);
-    ctx.lineTo(sheenPos - 12, scale * 7 + 2);
+    ctx.lineTo(sheenPos - 10, scale * 7 + 2);
     ctx.closePath();
     ctx.clip();
     drawPixelText(ctx, text, 0, 0, { scale, color: sheenColor, align: 'center' });
@@ -270,17 +310,17 @@ class IntroScreen {
 }
 
 // ============================================================================
-// ANIMATED PRE-GAME EXPLAINER VIDEO ("HOW TO PLAY" 3-SCENE BRIEFING)
+// SIMPLIFIED VERTICAL PRE-GAME EXPLAINER ("HOW TO PLAY" 3-SCENE BRIEFING)
 // ============================================================================
 
 class ExplainerVideo {
   constructor(sprites, audio) {
     this.sprites = sprites;
     this.audio = audio;
-    this.s0End = 1.2;      // Centered "HOW TO PLAY" intro title card
-    this.s1End = 5.0;      // Slide 1: 3.8s (3 pilots walk right; Close -> Mid -> Far hit & stop + voiceovers)
-    this.s2End = 6.85;     // Slide 2: 1.85s (Snappy! 6 travelers walking in place, single Coffee hit -> next screen sooner)
-    this.duration = 10.25; // Slide 3: 3.4s (Fast 7-pilot sequential hit wave + compact RAISE THE STANDARD! box)
+    this.s0End = 1.1;      // Centered "HOW TO PLAY" intro card
+    this.s1End = 4.9;      // Slide 1: 3 pilots across Close / Mid / Far lanes
+    this.s2End = 6.75;     // Slide 2: Avoid travelers (2 rows of 3, coffee hit)
+    this.duration = 10.15; // Slide 3: 7-pilot rapid streak wave + Raise the Standard!
     this.time = 0;
     this.fired = new Set();
   }
@@ -296,17 +336,17 @@ class ExplainerVideo {
     }
     if (this.time < this.s0End) {
       this.time = this.s0End;
-      return false; // Title Card -> Slide 1
+      return false;
     }
     if (this.time < this.s1End) {
       this.time = this.s1End;
-      return false; // Slide 1 -> Slide 2
+      return false;
     }
     if (this.time < this.s2End) {
       this.time = this.s2End;
-      return false; // Slide 2 -> Slide 3
+      return false;
     }
-    return true; // Slide 3 -> Start gameplay
+    return true;
   }
 
   _once(key, fn) {
@@ -319,14 +359,12 @@ class ExplainerVideo {
   update(dt) {
     this.time += dt;
 
-    // Slide 0: "HOW TO PLAY" title card chime
     if (this.time >= 0.05 && this.time < this.s0End) {
       this._once('s0_chime', () => {
         this.audio.playPAChime(false);
       });
     }
 
-    // Slide 1 audio cues (s0End .. s1End: "Throw lanyards on passing pilots." -> "Aim far to score big." + Close/Mid/Far hits)
     if (this.time >= this.s0End && this.time < this.s1End) {
       const st1 = this.time - this.s0End;
       this._once('s1_voice_open', () => {
@@ -351,7 +389,6 @@ class ExplainerVideo {
       if (st1 >= 2.32) this._once('s1_hit_far', () => this.audio.playPilotHit(3));
     }
 
-    // Slide 2 audio cues (s1End .. s2End: Avoid Travelers — snappy single Coffee hit)
     if (this.time >= this.s1End && this.time < this.s2End) {
       const st2 = this.time - this.s1End;
       this._once('s2_voice', () => {
@@ -365,7 +402,6 @@ class ExplainerVideo {
       if (st2 >= 0.48) this._once('s2_hit_1', () => this.audio.playTravelerHit('coffee'));
     }
 
-    // Slide 3 audio cues (s2End .. duration: fast 7-pilot rapid-fire hit wave 1..7 + Raise the Standard!)
     if (this.time >= this.s2End) {
       const st3 = this.time - this.s2End;
       this._once('s3_voice', () => {
@@ -392,7 +428,6 @@ class ExplainerVideo {
   draw(ctx) {
     const t = this.time;
 
-    // Simplified clean terminal backdrop (used ONLY on How To Play screens!)
     ctx.drawImage(this.sprites.terminalBgClean, 0, 0, GAME_W, GAME_H);
 
     if (t < this.s0End) {
@@ -406,70 +441,82 @@ class ExplainerVideo {
     }
   }
 
-  // SLIDE 0: Centered "HOW TO PLAY" Intro Card before instructions begin
+  // SLIDE 0: Crisp Vertical "HOW TO PLAY" Card
   _drawScene0Title(ctx, st) {
-    ctx.fillStyle = 'rgba(5, 11, 28, 0.72)';
+    ctx.fillStyle = 'rgba(5, 11, 28, 0.78)';
     ctx.fillRect(0, 0, GAME_W, GAME_H);
 
-    // Subtle animated arcade horizontal accent stripes framing the centered title
     const pulse = Math.min(1, st / 0.24);
-    const barW = Math.round(290 * pulse);
+    const barW = Math.round(216 * pulse);
     const barX = Math.round((GAME_W - barW) / 2);
-    px(ctx, barX, GAME_H / 2 - 26, barW, 2, '#e32e24');
-    px(ctx, barX, GAME_H / 2 + 22, barW, 2, '#3b74d9');
+    const cy = 212;
+    px(ctx, barX, cy - 22, barW, 2, '#e32e24');
+    px(ctx, barX, cy + 24, barW, 2, '#3b74d9');
 
-    // Bold Centered "HOW TO PLAY" Typography
-    const ty = Math.round(GAME_H / 2 - 14);
-    drawPixelText(ctx, 'HOW TO PLAY', GAME_W / 2 + 2, ty + 3, {
-      scale: 4,
+    const ty = cy - 10;
+    drawPixelText(ctx, 'HOW TO PLAY', GAME_W / 2 + 2, ty + 2, {
+      scale: 3,
       color: '#040814',
       align: 'center',
     });
     drawPixelText(ctx, 'HOW TO PLAY', GAME_W / 2, ty, {
-      scale: 4,
+      scale: 3,
       color: '#ffffff',
       outline: '#0d224f',
       align: 'center',
     });
 
-    // Metallic diagonal sheen sweep across "HOW TO PLAY"
-    const sheenX = ((st * 280) % 420) + 40;
+    const sheenX = ((st * 240) % 300) - 15;
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(sheenX, ty - 4);
-    ctx.lineTo(sheenX + 22, ty - 4);
-    ctx.lineTo(sheenX + 6, ty + 32);
-    ctx.lineTo(sheenX - 16, ty + 32);
+    ctx.lineTo(sheenX + 18, ty - 4);
+    ctx.lineTo(sheenX + 4, ty + 26);
+    ctx.lineTo(sheenX - 14, ty + 26);
     ctx.closePath();
     ctx.clip();
     drawPixelText(ctx, 'HOW TO PLAY', GAME_W / 2, ty, {
-      scale: 4,
+      scale: 3,
       color: '#ffe66d',
       align: 'center',
     });
     ctx.restore();
-  }
 
-  // Upper-Middle Instruction Heading Helper
-  _drawUpperHeading(ctx, text, y, color) {
-    drawPixelText(ctx, text, GAME_W / 2 + 1, y + 2, {
-      scale: 2,
-      color: '#040914',
-      align: 'center',
-    });
-    drawPixelText(ctx, text, GAME_W / 2, y, {
-      scale: 2,
-      color,
+    drawPixelText(ctx, 'TAP OR SLIDE WITH 1 THUMB', GAME_W / 2, cy + 36, {
+      scale: 1,
+      color: '#82d4ff',
       outline: '#040914',
       align: 'center',
     });
   }
 
-  // Real Gameplay-Scale Aiming Reticle (corner brackets + dotted arc preview)
+  // Simplified 2-Line Upper Heading for Vertical Screen
+  _drawUpperHeading(ctx, title, subtitle, color, subColor = '#b8deff') {
+    drawPixelText(ctx, title, GAME_W / 2 + 1, 66, {
+      scale: 2,
+      color: '#040914',
+      align: 'center',
+    });
+    drawPixelText(ctx, title, GAME_W / 2, 64, {
+      scale: 2,
+      color,
+      outline: '#040914',
+      align: 'center',
+    });
+    if (subtitle) {
+      drawPixelText(ctx, subtitle, GAME_W / 2, 86, {
+        scale: 1,
+        color: subColor,
+        outline: '#040914',
+        align: 'center',
+      });
+    }
+  }
+
   _drawDemoReticle(ctx, rx, ry, locked, handBaseX, handBaseY) {
-    const elev = Math.max(0, Math.min(1, (206 - ry) / (206 - 138)));
+    const elev = Math.max(0, Math.min(1, (AIM_BOUNDS.lowY - ry) / (AIM_BOUNDS.lowY - AIM_BOUNDS.highY)));
     const rad = elev >= 0.68 ? 6 : elev >= 0.30 ? 8 : 10;
-    const loft = 6 + elev * 22;
+    const loft = 10 + elev * 28;
 
     ctx.fillStyle = locked ? 'rgba(255, 218, 71, 0.48)' : 'rgba(130, 212, 255, 0.30)';
     for (let s = 1; s <= 4; s++) {
@@ -494,7 +541,6 @@ class ExplainerVideo {
     ctx.fillRect(rx - 1, ry - 1, 2, 2);
   }
 
-  // Real Gameplay-Scale Character Helper
   _drawDemoChar(ctx, sheet, phase, x, y, scale, dir, hasLanyard = false, flash = false) {
     const img = sheet[phase];
     const dw = Math.round(img.width * scale);
@@ -524,61 +570,57 @@ class ExplainerVideo {
     return { dw, dh };
   }
 
-  // SLIDE 1: 3 Pilots Walk Right Across Gameplay Lanes — Hit & Stop in Order: Close (+50) -> Mid (+100) -> Far (+125 FAR!)
+  // SLIDE 1: 3 Pilots across Vertical Lanes — Close (+50) -> Mid (+100) -> Far (+125 FAR!)
   _drawScene1Pilots(ctx, st) {
-    // Upper-Middle Heading aligned cleanly inside gameplay top window pane (y: 37..62)
-    this._drawUpperHeading(ctx, 'THROW LANYARDS ON PASSING PILOTS', 42, '#ffd447');
+    this._drawUpperHeading(ctx, 'TAG PILOTS!', 'AIM FAR FOR BIGGER POINTS', '#ffd447');
 
-    const startX = 144;  // All 3 start lined up vertically on left and walk briskly rightward
-    const stopX = 240;   // Center column where each pilot gets hit and stops walking!
-    const handX = 330;   // Positioned cleanly right-of-center so pilots & SKIP stay unobstructed
-    const handReleaseY = 236;
+    const startX = 46;
+    const stopX = 114;
+    const handX = 188;
+    const handReleaseY = 438;
 
-    // 3 Pilots ordered Far (back) -> Mid -> Close (front) for proper depth drawing,
-    // aligned to gameplay floor lanes (y: 160 / 198 / 240) and hit sequentially:
-    // Close (0.68s) -> Mid (1.48s) -> Far (2.32s)
     const pilots = [
       {
         label: '+125 FAR!',
         color: '#ffe552',
-        y: 160,
-        scale: 0.54,
+        y: 256,
+        scale: 0.62,
         pilotIdx: 2,
         walkRate: 8,
         throwStart: 2.02,
         hitTime: 2.32,
         shrink: 0.62,
-        loft: 30,
-        popX: stopX + 44,
-        popY: 136,
+        loft: 34,
+        popX: stopX + 28,
+        popY: 230,
       },
       {
         label: '+100',
         color: '#6eff8e',
-        y: 198,
-        scale: 0.72,
+        y: 318,
+        scale: 0.84,
         pilotIdx: 1,
         walkRate: 10,
         throwStart: 1.22,
         hitTime: 1.48,
         shrink: 0.44,
-        loft: 20,
-        popX: stopX + 44,
-        popY: 170,
+        loft: 22,
+        popX: stopX + 32,
+        popY: 284,
       },
       {
         label: '+50',
         color: '#80f4ff',
-        y: 240,
-        scale: 0.92,
+        y: 386,
+        scale: 1.04,
         pilotIdx: 0,
         walkRate: 12,
         throwStart: 0.44,
         hitTime: 0.68,
         shrink: 0.24,
-        loft: 10,
-        popX: stopX + 44,
-        popY: 202,
+        loft: 12,
+        popX: stopX + 36,
+        popY: 344,
       },
     ];
 
@@ -587,7 +629,6 @@ class ExplainerVideo {
       return startX + (stopX - startX) * (st / p.hitTime);
     };
 
-    // Draw all 3 pilots back-to-front (Far -> Mid -> Close); each walks right until hit, then stops walking!
     for (const p of pilots) {
       const isHit = st >= p.hitTime;
       const hitAge = st - p.hitTime;
@@ -597,7 +638,6 @@ class ExplainerVideo {
       const bounceY = isHit && hitAge < 0.22 ? -Math.sin((hitAge / 0.22) * Math.PI) * 7 : 0;
       const hitFlash = isHit && hitAge < 0.22 && Math.floor(hitAge * 28) % 2 === 0;
 
-      // Walking right (walk[walkPhase]) before hit -> STOPS walking (happy[0], feet planted, lanyard on!) once hit
       this._drawDemoChar(
         ctx,
         isHit ? pSheet.happy : pSheet.walk,
@@ -611,7 +651,6 @@ class ExplainerVideo {
       );
     }
 
-    // Sparkle bursts & persistent crisp score callouts next to each stopped pilot
     for (const p of pilots) {
       if (st >= p.hitTime) {
         const hitAge = st - p.hitTime;
@@ -634,12 +673,10 @@ class ExplainerVideo {
       }
     }
 
-    // Active target progression: Close (0..1.02) -> Mid (1.02..1.84) -> Far (1.84+)
     const activeTarget = st < 1.02 ? pilots[2] : st < 1.84 ? pilots[1] : pilots[0];
     const targetChestY = Math.round(activeTarget.y - 35 * activeTarget.scale);
     const activeIsHit = st >= activeTarget.hitTime;
 
-    // Spinning 3D Perspective Lanyard arcing from hand to intercept active pilot at stopX
     if (st >= activeTarget.throwStart && st < activeTarget.hitTime) {
       const prog = (st - activeTarget.throwStart) / (activeTarget.hitTime - activeTarget.throwStart);
       const persp = 1 - Math.pow(1 - prog, 2.0);
@@ -654,11 +691,9 @@ class ExplainerVideo {
       ctx.drawImage(spin, lx - Math.round(lw / 2), ly - Math.round(lh / 2), lw, lh);
     }
 
-    // Aiming Reticle tracks moving pilot and leads smoothly into stopX on throw
-    const reticleX = st >= activeTarget.throwStart ? stopX : Math.round(getPilotX(activeTarget) + 12);
+    const reticleX = st >= activeTarget.throwStart ? stopX : Math.round(getPilotX(activeTarget) + 10);
     this._drawDemoReticle(ctx, reticleX, targetChestY, !activeIsHit, handX, handReleaseY);
 
-    // Full-Size First-Person Hand with whip release animation on each throw
     let hf = 0;
     for (const p of pilots) {
       if (st >= p.throwStart - 0.04 && st < p.throwStart + 0.04) hf = 1;
@@ -667,32 +702,30 @@ class ExplainerVideo {
     }
     const hImg = this.sprites.handFrames[hf];
     const elevOffset = activeTarget === pilots[0] ? -5 : activeTarget === pilots[1] ? 0 : 5;
-    ctx.drawImage(hImg, Math.round(handX - 58), GAME_H - hImg.height + 7 + elevOffset);
+    ctx.drawImage(hImg, Math.round(handX - 58), GAME_H - hImg.height + 6 + elevOffset);
   }
 
-  // SLIDE 2: 6 Travelers Lined Up Side-by-Side — Single Coffee Traveler Hit Animation!
+  // SLIDE 2: 6 Travelers in 2 Clean Vertical Perspective Rows — Coffee Hit Demo!
   _drawScene2Travelers(ctx, st) {
-    // Upper-Middle Heading aligned cleanly inside gameplay top window pane (y: 37..62)
-    this._drawUpperHeading(ctx, 'AVOID HITTING TRAVELERS!', 42, '#ff6e66');
+    this._drawUpperHeading(ctx, 'AVOID TRAVELERS!', '-50 POINTS & BREAKS STREAK', '#ff6e66', '#ffb8b3');
 
     const throwStart = 0.24;
     const hitTime = 0.48;
     const isHit = st >= hitTime;
     const phase = Math.floor(st * 9) % 4;
-    const baseY = 216;
-    const ts = 0.86;
 
-    // All 6 travelers cleanly lined up side-by-side across the concourse floor
     const lineup = [
-      { key: 'stroller',   x: 56 },
-      { key: 'suitcase',   x: 126 },
-      { key: 'coffee',     x: 198 },
-      { key: 'tourist',    x: 272 },
-      { key: 'phone',      x: 338 },
-      { key: 'wheelchair', x: 414 },
+      // Back row (Far-Mid)
+      { key: 'stroller',   x: 54,  y: 282, s: 0.72 },
+      { key: 'tourist',    x: 135, y: 282, s: 0.72 },
+      { key: 'wheelchair', x: 214, y: 282, s: 0.72 },
+      // Front row (Close-Mid)
+      { key: 'suitcase',   x: 52,  y: 376, s: 0.94 },
+      { key: 'coffee',     x: 135, y: 376, s: 0.94 },
+      { key: 'phone',      x: 218, y: 376, s: 0.94 },
     ];
 
-    let coffeeDh = 48;
+    let coffeeDh = 54;
     for (let idx = 0; idx < lineup.length; idx++) {
       const item = lineup[idx];
       const sheet = this.sprites.travelers[item.key];
@@ -707,8 +740,8 @@ class ExplainerVideo {
         isCoffeeHit ? sheet.hit : sheet.walk,
         isCoffeeHit ? phase : walkPhase,
         item.x,
-        baseY + hop,
-        ts,
+        item.y + hop,
+        item.s,
         1,
         false,
         hitFlash
@@ -716,20 +749,20 @@ class ExplainerVideo {
       if (item.key === 'coffee') coffeeDh = dh;
     }
 
-    const coffeeX = 198;
-    const coffeeChestY = Math.round(baseY - 34 * ts);
+    const coffeeX = 135;
+    const coffeeY = 376;
+    const coffeeChestY = Math.round(coffeeY - 34 * 0.94);
 
-    // Single Coffee Traveler Hit Reaction (spilled puddle + cup + "MY COFFEE!" + "-50")
     if (isHit) {
       const popAge = st - hitTime;
-      px(ctx, coffeeX + 6, baseY - 2, 24, 4, '#542c11');
-      px(ctx, coffeeX + 10, baseY - 3, 16, 3, '#7a421b');
-      px(ctx, coffeeX + 26, baseY - 4, 6, 4, '#ffffff');
-      px(ctx, coffeeX + 28, baseY - 4, 2, 4, '#228c4e');
+      px(ctx, coffeeX + 6, coffeeY - 2, 24, 4, '#542c11');
+      px(ctx, coffeeX + 10, coffeeY - 3, 16, 3, '#7a421b');
+      px(ctx, coffeeX + 26, coffeeY - 4, 6, 4, '#ffffff');
+      px(ctx, coffeeX + 28, coffeeY - 4, 2, 4, '#228c4e');
 
       const bText = 'MY COFFEE!';
       const bw = bText.length * 6 + 10;
-      const bubbleY = Math.round(baseY - coffeeDh - 16 + Math.sin(popAge * 18) * 2);
+      const bubbleY = Math.round(coffeeY - coffeeDh - 16 + Math.sin(popAge * 18) * 2);
       px(ctx, coffeeX - Math.round(bw / 2) - 1, bubbleY - 1, bw + 2, 13, '#0c1220');
       px(ctx, coffeeX - Math.round(bw / 2), bubbleY, bw, 11, '#ffffff');
       drawPixelText(ctx, bText, coffeeX, bubbleY + 2, { scale: 1, color: '#c91e1e', align: 'center' });
@@ -744,93 +777,92 @@ class ExplainerVideo {
       }
     }
 
-    // Stray Spinning Lanyard zipping onto the Coffee Traveler
     if (st >= throwStart && st < hitTime) {
       const prog = (st - throwStart) / (hitTime - throwStart);
       const persp = 1 - Math.pow(1 - prog, 2.0);
-      const ly = Math.round(256 + (coffeeChestY - 256) * persp - Math.sin(prog * Math.PI) * 14);
-      const lScale = Math.max(0.42, 1.12 * (1 - prog * 0.42));
+      const ly = Math.round(456 + (coffeeChestY - 456) * persp - Math.sin(prog * Math.PI) * 16);
+      const lScale = Math.max(0.45, 1.15 * (1 - prog * 0.35));
       const spin = this.sprites.lanyardSpin[Math.floor(st * 38) % 8];
       const lw = Math.round(spin.width * lScale);
       const lh = Math.round(spin.height * lScale);
       ctx.drawImage(spin, coffeeX - Math.round(lw / 2), ly - Math.round(lh / 2), lw, lh);
     }
 
-    // Brief Red Penalty Screen-Edge Flash on Impact!
     if (isHit && st - hitTime < 0.34) {
       const a = (1 - (st - hitTime) / 0.34) * 0.45;
       ctx.strokeStyle = `rgba(255, 38, 30, ${a})`;
-      ctx.lineWidth = 14;
+      ctx.lineWidth = 12;
       ctx.strokeRect(0, 0, GAME_W, GAME_H);
     }
   }
 
-  // SLIDE 3: 7 Pilots Standing in a Line Reacting Rapid-Fire Left-to-Right + Compact "RAISE THE STANDARD!" Box
+  // SLIDE 3: 7 Pilots in 2 Crisp Rows Rapid-Fire Streak Wave + Compact Celebration Box
   _drawScene3SevenPilots(ctx, st) {
-    // Upper-Middle Heading aligned cleanly inside gameplay top window pane (y: 37..62)
-    this._drawUpperHeading(ctx, 'HIT 7 PILOTS IN A ROW!', 42, '#ffd447');
+    this._drawUpperHeading(ctx, '7 IN A ROW!', 'TAG 7 PILOTS FOR BONUS', '#ffd447');
 
-    // 7 Pilots standing neatly in a horizontal line across the concourse floor (left -> right)
-    const pilotCount = 7;
-    const startX = 66;
-    const spacing = 58;
-    const baseY = 216;
-    const ps = 0.88;
+    const formation = [
+      // Back row (3 pilots)
+      { x: 64,  y: 282, s: 0.74 },
+      { x: 135, y: 282, s: 0.74 },
+      { x: 206, y: 282, s: 0.74 },
+      // Front row (4 pilots)
+      { x: 42,  y: 374, s: 0.88 },
+      { x: 104, y: 374, s: 0.88 },
+      { x: 166, y: 374, s: 0.88 },
+      { x: 228, y: 374, s: 0.88 },
+    ];
+
     const phase = Math.floor(st * 11) % 4;
     const hitStart = 0.18;
-    const hitStep = 0.16; // Fast rapid-fire left-to-right hit wave!
-    const allHitTime = hitStart + (pilotCount - 1) * hitStep; // 1.14s
+    const hitStep = 0.16;
+    const allHitTime = hitStart + (formation.length - 1) * hitStep;
 
-    for (let i = 0; i < pilotCount; i++) {
-      const pxX = startX + i * spacing;
+    for (let i = 0; i < formation.length; i++) {
+      const slot = formation[i];
       const hitT = hitStart + i * hitStep;
       const isHit = st >= hitT;
       const hitAge = st - hitT;
       const pSheet = this.sprites.pilots[i % 4];
 
-      // Crisp proud bounce + hit flash right when hit by lanyard!
       const bounceY = isHit && hitAge < 0.20 ? -Math.sin((hitAge / 0.20) * Math.PI) * 8 : 0;
       const hitFlash = isHit && hitAge < 0.22 && Math.floor(hitAge * 30) % 2 === 0;
 
-      // Standing idle before hit (walk[0]), celebrating thumbs-up with neck lanyard once hit!
       this._drawDemoChar(
         ctx,
         isHit ? pSheet.happy : pSheet.walk,
         isHit ? phase : 0,
-        pxX,
-        baseY + bounceY,
-        ps,
+        slot.x,
+        slot.y + bounceY,
+        slot.s,
         1,
         isHit,
         hitFlash
       );
 
-      // Incoming spinning lanyard zipping rapidly onto pilot i right before hitT!
       const throwLead = 0.11;
       if (st >= hitT - throwLead && st < hitT) {
         const prog = (st - (hitT - throwLead)) / throwLead;
-        const chestY = Math.round(baseY - 34 * ps);
-        const ly = Math.round(258 + (chestY - 258) * prog);
+        const chestY = Math.round(slot.y - 34 * slot.s);
+        const ly = Math.round(456 + (chestY - 456) * prog);
         const lScale = Math.max(0.45, 1.05 * (1 - prog * 0.42));
         const spin = this.sprites.lanyardSpin[Math.floor(st * 44) % 8];
         const lw = Math.round(spin.width * lScale);
         const lh = Math.round(spin.height * lScale);
-        ctx.drawImage(spin, pxX - Math.round(lw / 2), ly - Math.round(lh / 2), lw, lh);
+        ctx.drawImage(spin, slot.x - Math.round(lw / 2), ly - Math.round(lh / 2), lw, lh);
       }
 
-      // Celebratory sparkle burst + sequential count badge (1..7!) when pilot reacts
       if (isHit) {
-        const chestY = Math.round(baseY - 34 * ps);
+        const chestY = Math.round(slot.y - 34 * slot.s);
         if (hitAge < 0.34) {
           const cols = ['#ffd447', '#ffffff', '#e32e24', '#3388ff'];
           for (let k = 0; k < 10; k++) {
             const a = (k / 10) * Math.PI * 2;
-            const r = 5 + hitAge * 62;
-            px(ctx, pxX + Math.cos(a) * r, chestY + Math.sin(a) * r, 2, 2, cols[k % 4]);
+            const r = 5 + hitAge * 58;
+            px(ctx, slot.x + Math.cos(a) * r, chestY + Math.sin(a) * r, 2, 2, cols[k % 4]);
           }
         }
-        const badgeFloat = Math.min(10, hitAge * 32);
-        drawPixelText(ctx, i === 6 ? '7!' : String(i + 1), pxX, Math.round(baseY - 56 * ps - badgeFloat), {
+        const badgeFloat = Math.min(8, hitAge * 30);
+        drawPixelText(ctx, i === 6 ? '7!' : String(i + 1), slot.x, Math.round(slot.y - 56 * slot.s - badgeFloat), {
           scale: 1,
           color: i === 6 ? '#ffe659' : '#6eff8e',
           outline: '#061024',
@@ -839,31 +871,29 @@ class ExplainerVideo {
       }
     }
 
-    // Compact "RAISE THE STANDARD!" Container Box (shorter width, ONLY left APA logo nestled right beside text!)
     if (st >= allHitTime) {
       const flash = Math.floor(st * 12) % 2 === 0;
-      const boxW = 284;
-      const boxH = 44;
-      const boxX = Math.round((GAME_W - boxW) / 2); // 98..382
-      const boxY = 66;
+      const boxW = 248;
+      const boxH = 58;
+      const boxX = Math.round((GAME_W - boxW) / 2);
+      const boxY = 104;
 
       px(ctx, boxX, boxY, boxW, boxH, 'rgba(12, 28, 69, 0.94)');
       px(ctx, boxX, boxY, boxW, 3, flash ? '#e32e24' : '#1c55b8');
       px(ctx, boxX, boxY + boxH - 3, boxW, 3, flash ? '#1c55b8' : '#e32e24');
 
-      // Single APA Logo on left, nestled close to "RAISE THE STANDARD!" (no right logo!)
-      drawApaLogo(ctx, boxX + 12, boxY + 8, 0.78);
-
-      drawPixelText(ctx, 'RAISE THE STANDARD!', boxX + 46, boxY + 9, {
+      drawPixelText(ctx, 'RAISE THE STANDARD!', GAME_W / 2, boxY + 10, {
         scale: 2,
         color: flash ? '#ffe659' : '#ffffff',
         outline: '#070f24',
-        align: 'left',
+        align: 'center',
       });
-      drawPixelText(ctx, '+250 BONUS POINTS!', boxX + 159, boxY + 29, {
+
+      drawApaLogo(ctx, boxX + 54, boxY + 30, 0.56);
+      drawPixelText(ctx, '+250 BONUS!', boxX + 82, boxY + 36, {
         scale: 1,
         color: '#6eff8e',
-        align: 'center',
+        align: 'left',
       });
     }
   }

@@ -6,8 +6,8 @@
 (function () {
 window.APA = window.APA || {};
 
-const GAME_W = 480;
-const GAME_H = 270;
+const GAME_W = 270;
+const GAME_H = 480;
 
 // --- Crisp 5x7 Pixel Bitmap Font ---
 const FONT_5X7 = {
@@ -1140,35 +1140,38 @@ function buildTravelerSprites() {
 function buildTerminalBackground(includeSignText = true) {
   const { canvas, ctx } = makeCanvas(GAME_W, GAME_H);
 
-  // --- 1. Sky Visible Through Floor-to-Ceiling Terminal Windows (y: 34..126) ---
-  const skyGrad = ctx.createLinearGradient(0, 34, 0, 126);
+  // Top HUD backing (y: 0..45)
+  px(ctx, 0, 0, GAME_W, 45, '#070f24');
+
+  // --- 1. Sky Visible Through Tall Floor-to-Ceiling Terminal Windows (y: 58..184) ---
+  const skyGrad = ctx.createLinearGradient(0, 58, 0, 156);
   skyGrad.addColorStop(0, '#1e5ba8');
-  skyGrad.addColorStop(0.5, '#52a1e8');
-  skyGrad.addColorStop(0.85, '#b8dff7');
+  skyGrad.addColorStop(0.52, '#52a1e8');
+  skyGrad.addColorStop(0.86, '#b8dff7');
   skyGrad.addColorStop(1, '#ffe5b8');
   ctx.fillStyle = skyGrad;
-  ctx.fillRect(0, 34, GAME_W, 92);
+  ctx.fillRect(0, 58, GAME_W, 98);
 
-  // Distant Air Traffic Control Tower & Horizon Hangars
-  px(ctx, 224, 72, 10, 32, '#879cb8');
-  px(ctx, 220, 64, 18, 9, '#667b96');
-  px(ctx, 222, 66, 14, 4, '#24476e'); // tower windows
-  px(ctx, 228, 56, 2, 8, '#dce8f7');  // radar mast
+  // Distant Air Traffic Control Tower (Right Window Bay) & Horizon Hangars
+  px(ctx, 198, 114, 10, 34, '#879cb8');
+  px(ctx, 194, 106, 18, 9, '#667b96');
+  px(ctx, 196, 108, 14, 4, '#24476e'); // tower windows
+  px(ctx, 202, 98, 2, 8, '#dce8f7');   // radar mast
 
   // Distant Terminal Concourse Across Tarmac
-  px(ctx, 0, 96, GAME_W, 10, '#788ca6');
-  px(ctx, 40, 92, 65, 6, '#8fa3bd');
-  px(ctx, 320, 91, 90, 7, '#8fa3bd');
+  px(ctx, 0, 144, GAME_W, 10, '#788ca6');
+  px(ctx, 14, 139, 54, 6, '#8fa3bd');
+  px(ctx, 178, 138, 72, 7, '#8fa3bd');
 
-  // Tarmac Apron Concrete
-  px(ctx, 0, 106, GAME_W, 24, '#5a6675');
-  px(ctx, 0, 106, GAME_W, 2, '#7d8a9c');
+  // Tarmac Apron Concrete (y: 154..184)
+  px(ctx, 0, 154, GAME_W, 30, '#5a6675');
+  px(ctx, 0, 154, GAME_W, 2, '#7d8a9c');
   // Yellow tarmac taxiway guide lines
-  for (let x = 20; x < GAME_W; x += 48) {
-    px(ctx, x, 114, 24, 1, '#e8c448');
+  for (let x = 14; x < GAME_W; x += 42) {
+    px(ctx, x, 164, 20, 1, '#e8c448');
   }
 
-  // --- Parked American-Style Airliners at Jet Bridges! ---
+  // --- Parked American-Style Airliners at Left & Right Jet Bridges! ---
   const drawAirliner = (ax, ay, flip) => {
     ctx.save();
     ctx.translate(ax, ay);
@@ -1203,111 +1206,101 @@ function buildTerminalBackground(includeSignText = true) {
     px(ctx, 24, 9, 4, 11, '#4b5563');
     ctx.restore();
   };
-  drawAirliner(86, 98, false);
-  drawAirliner(388, 97, true);
+  drawAirliner(52, 148, false);
+  drawAirliner(218, 147, true);
 
   // --- 2. Terminal Window Mullions & Ribbed Architecture ---
-  for (let wx = 0; wx <= GAME_W; wx += 40) {
-    px(ctx, wx, 34, 3, 96, '#2b3952');
-    px(ctx, wx + 1, 34, 1, 96, '#4c6285');
+  for (let wx = 0; wx <= GAME_W; wx += 45) {
+    px(ctx, wx, 58, 3, 126, '#2b3952');
+    px(ctx, wx + 1, 58, 1, 126, '#4c6285');
   }
   // Horizontal window transom bars
-  px(ctx, 0, 62, GAME_W, 2, '#2b3952');
-  px(ctx, 0, 124, GAME_W, 6, '#36455e');
-  px(ctx, 0, 124, GAME_W, 2, '#6980a3');
+  px(ctx, 0, 96, GAME_W, 2, '#2b3952');
+  px(ctx, 0, 180, GAME_W, 6, '#36455e');
+  px(ctx, 0, 180, GAME_W, 2, '#6980a3');
 
   // --- 3. Terminal Ceiling, Skylight Beams & Hanging Gate Signs ---
-  px(ctx, 0, 24, GAME_W, 13, '#1a253b');
-  px(ctx, 0, 35, GAME_W, 2, '#3a4e73');
+  px(ctx, 0, 45, GAME_W, 13, '#1a253b');
+  px(ctx, 0, 56, GAME_W, 2, '#3a4e73');
   // Recessed skylight panels
-  for (let sx = 12; sx < GAME_W; sx += 64) {
-    px(ctx, sx, 26, 44, 6, '#2c4166');
-    px(ctx, sx + 2, 27, 40, 4, '#6aa6d9');
-    px(ctx, sx + 4, 28, 36, 2, '#b8e0ff');
+  for (let sx = 10; sx < GAME_W; sx += 64) {
+    px(ctx, sx, 47, 46, 6, '#2c4166');
+    px(ctx, sx + 2, 48, 42, 4, '#6aa6d9');
+    px(ctx, sx + 4, 49, 38, 2, '#b8e0ff');
   }
 
-  // Illuminated Hanging Gate Signs!
+  // Two Crisp Illuminated Hanging Gate Signs (spaced cleanly for vertical width)
   const drawGateSign = (gx, label, accent) => {
-    px(ctx, gx + 6, 35, 2, 6, '#4e5f7d');
-    px(ctx, gx + 42, 35, 2, 6, '#4e5f7d');
-    px(ctx, gx, 40, 50, 13, '#0c182e');
-    px(ctx, gx + 1, 41, 48, 11, '#123169');
-    px(ctx, gx + 1, 41, 48, 2, accent);
+    px(ctx, gx + 6, 56, 2, 6, '#4e5f7d');
+    px(ctx, gx + 42, 56, 2, 6, '#4e5f7d');
+    px(ctx, gx, 61, 50, 13, '#0c182e');
+    px(ctx, gx + 1, 62, 48, 11, '#123169');
+    px(ctx, gx + 1, 62, 48, 2, accent);
     if (includeSignText) {
-      drawPixelText(ctx, label, gx + 25, 44, { scale: 1, color: '#ffe570', align: 'center', shadow: '#071024' });
+      drawPixelText(ctx, label, gx + 25, 65, { scale: 1, color: '#ffe570', align: 'center', shadow: '#071024' });
     }
   };
-  drawGateSign(24, 'GATE A1', '#3d8bff');
-  drawGateSign(215, 'GATE B7', '#e32e24');
-  drawGateSign(404, 'GATE C12', '#3d8bff');
+  drawGateSign(16, 'GATE A1', '#3d8bff');
+  drawGateSign(204, 'GATE B7', '#e32e24');
 
-  // --- 4. Back Wall Concourse Strip (y: 128..154) ---
-  px(ctx, 0, 128, GAME_W, 26, '#c8d1de');
-  px(ctx, 0, 128, GAME_W, 2, '#eef4fc');
-  px(ctx, 0, 151, GAME_W, 3, '#6e7c94'); // baseboard
+  // --- 4. Back Wall Concourse Strip (y: 186..214) ---
+  px(ctx, 0, 186, GAME_W, 28, '#c8d1de');
+  px(ctx, 0, 186, GAME_W, 2, '#eef4fc');
+  px(ctx, 0, 211, GAME_W, 3, '#6e7c94'); // baseboard
 
   // Left-side Coffee Kiosk (bare mounting fascia behind dynamic destructible JetCoffeeSign)
-  px(ctx, 10, 112, 74, 41, '#261b17');
-  px(ctx, 12, 114, 70, 11, '#1c1310');
-  px(ctx, 18, 118, 3, 3, '#6e7c94'); // left mounting bracket visible once sign falls
-  px(ctx, 73, 118, 3, 3, '#6e7c94'); // right mounting bracket visible once sign falls
-  px(ctx, 12, 125, 70, 1, '#5e4334');
+  px(ctx, 8, 168, 74, 45, '#261b17');
+  px(ctx, 10, 170, 70, 11, '#1c1310');
+  px(ctx, 16, 174, 3, 3, '#6e7c94'); // left mounting bracket visible once sign falls
+  px(ctx, 71, 174, 3, 3, '#6e7c94'); // right mounting bracket visible once sign falls
+  px(ctx, 10, 181, 70, 1, '#5e4334');
   // Kiosk window interior + glowing espresso machine + barista silhouette
-  px(ctx, 15, 126, 64, 14, '#473024');
-  px(ctx, 20, 130, 12, 9, '#a6b2c2'); // espresso machine
-  px(ctx, 22, 132, 4, 3, '#e33b2b');
-  px(ctx, 50, 128, 8, 11, '#222838'); // barista torso
-  px(ctx, 51, 126, 6, 4, '#e0ac84');  // barista head
+  px(ctx, 13, 182, 64, 15, '#473024');
+  px(ctx, 18, 187, 12, 9, '#a6b2c2'); // espresso machine
+  px(ctx, 20, 189, 4, 3, '#e33b2b');
+  px(ctx, 48, 185, 8, 11, '#222838'); // barista torso
+  px(ctx, 49, 183, 6, 4, '#e0ac84');  // barista head
   // Kiosk wood counter
-  px(ctx, 12, 139, 70, 14, '#7d4d2a');
-  px(ctx, 12, 139, 70, 3, '#ba7c47');
-  px(ctx, 35, 135, 5, 4, '#ffffff'); // cup on counter
+  px(ctx, 10, 197, 70, 16, '#7d4d2a');
+  px(ctx, 10, 197, 70, 3, '#ba7c47');
+  px(ctx, 33, 193, 5, 4, '#ffffff'); // cup on counter
 
-  // Concourse Pillars with FIDs Departure Board Housing (Dynamic text drawn per frame!)
-  const drawPillarWithFids = (pxX) => {
-    px(ctx, pxX, 37, 56, 117, '#34425c');
-    px(ctx, pxX + 2, 37, 52, 117, '#5a6c8c');
-    px(ctx, pxX + 4, 37, 6, 117, '#7c90b3'); // highlight
-    // FIDs Screen Frame
-    px(ctx, pxX + 4, 74, 48, 42, '#0a101f');
-    px(ctx, pxX + 5, 75, 46, 8, '#143b82');
-    if (includeSignText) {
-      drawPixelText(ctx, 'DEPART', pxX + 28, 76, { scale: 1, color: '#ffd84d', align: 'center' });
-    }
-  };
-  drawPillarWithFids(134);
-  drawPillarWithFids(304);
+  // Central Concourse Pillar with Live FIDs Departure Board Housing (x: 107..163)
+  const pxX = 107;
+  px(ctx, pxX, 58, 56, 156, '#34425c');
+  px(ctx, pxX + 2, 58, 52, 156, '#5a6c8c');
+  px(ctx, pxX + 4, 58, 6, 156, '#7c90b3'); // highlight
+  // FIDs Screen Frame
+  px(ctx, pxX + 4, 104, 48, 42, '#0a101f');
+  px(ctx, pxX + 5, 105, 46, 8, '#143b82');
+  if (includeSignText) {
+    drawPixelText(ctx, 'DEPART', pxX + 28, 106, { scale: 1, color: '#ffd84d', align: 'center' });
+  }
 
-  // Gate Seating Rows (Steel & Navy Airport Benches)
-  const drawSeatingRow = (bx) => {
-    px(ctx, bx, 137, 58, 13, '#313d52');
-    for (let i = 0; i < 4; i++) {
-      px(ctx, bx + 2 + i * 14, 136, 12, 8, '#1b3870');
-      px(ctx, bx + 3 + i * 14, 137, 10, 3, '#2b54a3');
-      px(ctx, bx + 2 + i * 14, 145, 12, 4, '#142a54');
-    }
-    px(ctx, bx + 5, 149, 2, 5, '#7e8fa8');
-    px(ctx, bx + 50, 149, 2, 5, '#7e8fa8');
-  };
-  drawSeatingRow(202);
-  drawSeatingRow(374);
+  // Right-side Gate Seating Row (Steel & Navy Airport Bench, x: 174..232)
+  const bx = 174;
+  px(ctx, bx, 196, 58, 14, '#313d52');
+  for (let i = 0; i < 4; i++) {
+    px(ctx, bx + 2 + i * 14, 195, 12, 8, '#1b3870');
+    px(ctx, bx + 3 + i * 14, 196, 10, 3, '#2b54a3');
+    px(ctx, bx + 2 + i * 14, 204, 12, 4, '#142a54');
+  }
+  px(ctx, bx + 5, 209, 2, 5, '#7e8fa8');
+  px(ctx, bx + 50, 209, 2, 5, '#7e8fa8');
 
-  // Potted Airport Palms are rendered as dynamic destructible PottedPlant entities in game.js (x: 96, 274, 448)
-
-  // --- 5. Polished Terrazzo Concourse Floor with Perspective Lines (y: 154..270) ---
-  const floorGrad = ctx.createLinearGradient(0, 154, 0, GAME_H);
+  // --- 5. Polished Terrazzo Concourse Floor with Deep Vertical Perspective (y: 214..480) ---
+  const floorGrad = ctx.createLinearGradient(0, 214, 0, GAME_H);
   floorGrad.addColorStop(0, '#a3b2c7');
   floorGrad.addColorStop(0.35, '#899ab3');
   floorGrad.addColorStop(0.75, '#6b7d99');
   floorGrad.addColorStop(1, '#4c5c75');
   ctx.fillStyle = floorGrad;
-  ctx.fillRect(0, 154, GAME_W, GAME_H - 154);
+  ctx.fillRect(0, 214, GAME_W, GAME_H - 214);
 
-  // Subtle horizontal lane dividers & tile rows (spaced by perspective!)
-  const tileYs = [156, 162, 170, 180, 192, 207, 225, 246];
+  // Subtle horizontal perspective lane dividers & tile rows
+  const tileYs = [216, 224, 236, 252, 272, 298, 330, 368, 414, 464];
   for (let i = 0; i < tileYs.length; i++) {
     const ty = tileYs[i];
-    // Alternating subtle specular terrazzo band
     if (i % 2 === 0 && i < tileYs.length - 1) {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
       ctx.fillRect(0, ty, GAME_W, tileYs[i + 1] - ty);
@@ -1318,97 +1311,95 @@ function buildTerminalBackground(includeSignText = true) {
 
   // Radiating Vanishing-Point Perspective Floor Tile Lines!
   const vpX = GAME_W / 2;
-  const vpY = 112;
   ctx.strokeStyle = 'rgba(26, 40, 66, 0.26)';
   ctx.lineWidth = 1;
-  for (let i = -8; i <= 8; i++) {
-    const bx = vpX + i * 54;
+  for (let i = -6; i <= 6; i++) {
+    const endX = vpX + i * 56;
     ctx.beginPath();
-    ctx.moveTo(vpX + i * 16, 154);
-    ctx.lineTo(bx, GAME_H);
+    ctx.moveTo(vpX + i * 16, 214);
+    ctx.lineTo(endX, GAME_H);
     ctx.stroke();
   }
 
   // Subtle bright terminal window light reflections on the polished floor
   ctx.fillStyle = 'rgba(210, 236, 255, 0.14)';
-  for (let rx = 18; rx < GAME_W; rx += 80) {
+  for (const rx of [16, 178]) {
     ctx.beginPath();
-    ctx.moveTo(rx, 155);
-    ctx.lineTo(rx + 28, 155);
-    ctx.lineTo(rx + 42, 205);
-    ctx.lineTo(rx - 14, 205);
+    ctx.moveTo(rx, 215);
+    ctx.lineTo(rx + 46, 215);
+    ctx.lineTo(rx + 66, 296);
+    ctx.lineTo(rx - 12, 296);
     ctx.closePath();
     ctx.fill();
   }
 
-  // Subtle concourse carpet accent strip along center walkway
+  // Subtle concourse carpet accent strip along middle walkway (Lane 1)
   ctx.fillStyle = 'rgba(20, 62, 138, 0.16)';
-  ctx.fillRect(0, 188, GAME_W, 10);
+  ctx.fillRect(0, 298, GAME_W, 20);
   ctx.fillStyle = 'rgba(227, 46, 36, 0.18)';
-  ctx.fillRect(0, 188, GAME_W, 1);
-  ctx.fillRect(0, 197, GAME_W, 1);
+  ctx.fillRect(0, 298, GAME_W, 1);
+  ctx.fillRect(0, 317, GAME_W, 1);
 
   return canvas;
 }
 
-// --- Simplified Clean Terminal Background (Used ONLY on "How To Play" screens, aligned 1:1 with Gameplay) ---
+// --- Simplified Clean Terminal Background (Used ONLY on "How To Play" screens, aligned 1:1 with Vertical Gameplay) ---
 function buildSimpleTerminalBackground() {
   const { canvas, ctx } = makeCanvas(GAME_W, GAME_H);
 
-  // 1. Top Ceiling Header (y: 0..24, aligned with gameplay HUD bar region)
-  px(ctx, 0, 0, GAME_W, 24, '#10192b');
+  // 1. Top Ceiling Header (y: 0..45)
+  px(ctx, 0, 0, GAME_W, 45, '#0b1429');
 
-  // 2. Sky Visible Through Floor-to-Ceiling Terminal Windows (exact gameplay y: 34..126)
-  const skyGrad = ctx.createLinearGradient(0, 34, 0, 126);
+  // 2. Sky Visible Through Tall Terminal Windows (y: 58..156)
+  const skyGrad = ctx.createLinearGradient(0, 58, 0, 156);
   skyGrad.addColorStop(0, '#1e5ba8');
-  skyGrad.addColorStop(0.5, '#52a1e8');
-  skyGrad.addColorStop(0.85, '#b8dff7');
+  skyGrad.addColorStop(0.52, '#52a1e8');
+  skyGrad.addColorStop(0.86, '#b8dff7');
   skyGrad.addColorStop(1, '#ffe5b8');
   ctx.fillStyle = skyGrad;
-  ctx.fillRect(0, 34, GAME_W, 92);
+  ctx.fillRect(0, 58, GAME_W, 98);
 
-  // Clean Distant Horizon & Tarmac Apron Concrete (exact gameplay y: 96..130, no planes/tower)
-  px(ctx, 0, 96, GAME_W, 10, '#788ca6');
-  px(ctx, 0, 106, GAME_W, 24, '#5a6675');
-  px(ctx, 0, 106, GAME_W, 2, '#7d8a9c');
+  // Clean Distant Horizon & Tarmac Apron Concrete (y: 144..184)
+  px(ctx, 0, 144, GAME_W, 10, '#788ca6');
+  px(ctx, 0, 154, GAME_W, 30, '#5a6675');
+  px(ctx, 0, 154, GAME_W, 2, '#7d8a9c');
 
-  // Softened Terminal Window Mullions & Transom Bars (exact gameplay x: every 40px, y: 62 & 124)
-  for (let wx = 0; wx <= GAME_W; wx += 40) {
-    ctx.fillStyle = 'rgba(43, 57, 82, 0.45)';
-    ctx.fillRect(wx, 34, 3, 96);
-    ctx.fillStyle = 'rgba(76, 98, 133, 0.45)';
-    ctx.fillRect(wx + 1, 34, 1, 96);
+  // Softened Terminal Window Mullions & Transom Bars
+  for (let wx = 0; wx <= GAME_W; wx += 45) {
+    ctx.fillStyle = 'rgba(43, 57, 82, 0.40)';
+    ctx.fillRect(wx, 58, 3, 126);
+    ctx.fillStyle = 'rgba(76, 98, 133, 0.40)';
+    ctx.fillRect(wx + 1, 58, 1, 126);
   }
-  ctx.fillStyle = 'rgba(43, 57, 82, 0.50)';
-  ctx.fillRect(0, 62, GAME_W, 2);
-  px(ctx, 0, 124, GAME_W, 6, '#36455e');
-  px(ctx, 0, 124, GAME_W, 2, '#6980a3');
+  ctx.fillStyle = 'rgba(43, 57, 82, 0.45)';
+  ctx.fillRect(0, 96, GAME_W, 2);
+  px(ctx, 0, 180, GAME_W, 6, '#36455e');
+  px(ctx, 0, 180, GAME_W, 2, '#6980a3');
 
-  // 3. Terminal Ceiling Beam & Subtle Skylights (exact gameplay y: 24..37, no hanging gate signs)
-  px(ctx, 0, 24, GAME_W, 13, '#1a253b');
-  px(ctx, 0, 35, GAME_W, 2, '#3a4e73');
-  for (let sx = 12; sx < GAME_W; sx += 64) {
-    px(ctx, sx, 26, 44, 6, '#263859');
-    px(ctx, sx + 2, 27, 40, 4, '#4e7ea8');
-    px(ctx, sx + 4, 28, 36, 2, '#86b5db');
+  // 3. Terminal Ceiling Beam & Subtle Skylights (y: 45..58)
+  px(ctx, 0, 45, GAME_W, 13, '#1a253b');
+  px(ctx, 0, 56, GAME_W, 2, '#3a4e73');
+  for (let sx = 10; sx < GAME_W; sx += 64) {
+    px(ctx, sx, 47, 46, 6, '#263859');
+    px(ctx, sx + 2, 48, 42, 4, '#4e7ea8');
+    px(ctx, sx + 4, 49, 38, 2, '#86b5db');
   }
 
-  // 4. Clean Back Wall Concourse Strip (exact gameplay y: 128..154, no kiosk/pillars/benches/plants)
-  px(ctx, 0, 128, GAME_W, 26, '#c8d1de');
-  px(ctx, 0, 128, GAME_W, 2, '#eef4fc');
-  px(ctx, 0, 151, GAME_W, 3, '#6e7c94');
+  // 4. Clean Back Wall Concourse Strip (y: 186..214)
+  px(ctx, 0, 186, GAME_W, 28, '#c8d1de');
+  px(ctx, 0, 186, GAME_W, 2, '#eef4fc');
+  px(ctx, 0, 211, GAME_W, 3, '#6e7c94');
 
-  // 5. Polished Terrazzo Concourse Floor (exact gameplay y: 154..270 & perspective grid)
-  const floorGrad = ctx.createLinearGradient(0, 154, 0, GAME_H);
+  // 5. Polished Terrazzo Concourse Floor (y: 214..480)
+  const floorGrad = ctx.createLinearGradient(0, 214, 0, GAME_H);
   floorGrad.addColorStop(0, '#a3b2c7');
   floorGrad.addColorStop(0.35, '#899ab3');
   floorGrad.addColorStop(0.75, '#6b7d99');
   floorGrad.addColorStop(1, '#4c5c75');
   ctx.fillStyle = floorGrad;
-  ctx.fillRect(0, 154, GAME_W, GAME_H - 154);
+  ctx.fillRect(0, 214, GAME_W, GAME_H - 214);
 
-  // Exact gameplay horizontal tile rows
-  const tileYs = [156, 162, 170, 180, 192, 207, 225, 246];
+  const tileYs = [216, 224, 236, 252, 272, 298, 330, 368, 414, 464];
   for (let i = 0; i < tileYs.length; i++) {
     const ty = tileYs[i];
     if (i % 2 === 0 && i < tileYs.length - 1) {
@@ -1419,24 +1410,22 @@ function buildSimpleTerminalBackground() {
     ctx.fillRect(0, ty, GAME_W, 1);
   }
 
-  // Exact gameplay radiating vanishing-point perspective floor lines
   const vpX = GAME_W / 2;
   ctx.strokeStyle = 'rgba(26, 40, 66, 0.22)';
   ctx.lineWidth = 1;
-  for (let i = -8; i <= 8; i++) {
-    const bx = vpX + i * 54;
+  for (let i = -6; i <= 6; i++) {
+    const endX = vpX + i * 56;
     ctx.beginPath();
-    ctx.moveTo(vpX + i * 16, 154);
-    ctx.lineTo(bx, GAME_H);
+    ctx.moveTo(vpX + i * 16, 214);
+    ctx.lineTo(endX, GAME_H);
     ctx.stroke();
   }
 
-  // Exact gameplay center concourse carpet accent strip (y: 188..198)
   ctx.fillStyle = 'rgba(20, 62, 138, 0.14)';
-  ctx.fillRect(0, 188, GAME_W, 10);
+  ctx.fillRect(0, 298, GAME_W, 20);
   ctx.fillStyle = 'rgba(227, 46, 36, 0.16)';
-  ctx.fillRect(0, 188, GAME_W, 1);
-  ctx.fillRect(0, 197, GAME_W, 1);
+  ctx.fillRect(0, 298, GAME_W, 1);
+  ctx.fillRect(0, 317, GAME_W, 1);
 
   return canvas;
 }

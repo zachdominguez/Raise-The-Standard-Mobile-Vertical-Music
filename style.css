@@ -1,6 +1,5 @@
 /* ==========================================================================
-   RAISE THE STANDARD: LANYARD LAUNCH — 1987 Sega System 16 Arcade UI
-   Desktop + Native-Feel iOS & Android Mobile Responsive Layout
+   RAISE THE STANDARD: LANYARD LAUNCH — Vertical 9:16 1-Hand Arcade UI
    ========================================================================== */
 
 @font-face {
@@ -41,7 +40,7 @@ body {
   height: 100dvh;
   overflow: hidden;
   overscroll-behavior: none;
-  background: radial-gradient(circle at 50% 20%, #14223d 0%, #090e1a 55%, #04060b 100%);
+  background: radial-gradient(circle at 50% 18%, #152546 0%, #090e1a 56%, #04060b 100%);
   color: var(--text-light);
   font-family: "Courier New", Courier, ui-monospace, monospace;
   -webkit-user-select: none;
@@ -70,27 +69,27 @@ button:focus-visible {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  max-width: 1320px;
+  max-width: 460px;
   height: 100%;
   max-height: 100dvh;
   margin: 0 auto;
-  padding-top: max(8px, var(--safe-top));
-  padding-right: max(12px, var(--safe-right));
-  padding-bottom: max(10px, var(--safe-bottom));
-  padding-left: max(12px, var(--safe-left));
-  gap: 8px;
+  padding-top: max(6px, var(--safe-top));
+  padding-right: max(10px, var(--safe-right));
+  padding-bottom: max(8px, var(--safe-bottom));
+  padding-left: max(10px, var(--safe-left));
+  gap: 6px;
   overflow: hidden;
 }
 
-/* --- Top Utility Bar (Menu + Sound, Safe-Area Aware) --- */
+/* --- Slim Top Utility Bar (Menu + Sound, Safe-Area Aware) --- */
 .cabinet-topbar {
   width: 100%;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  min-height: 44px;
+  gap: 10px;
+  min-height: 38px;
   z-index: 12;
 }
 
@@ -104,10 +103,10 @@ button:focus-visible {
 .topbar-btn {
   appearance: none;
   min-width: 44px;
-  min-height: 44px;
-  padding: 0 14px;
+  min-height: 38px;
+  padding: 0 12px;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.1em;
   color: #e4f0ff;
@@ -131,64 +130,7 @@ button:focus-visible {
   filter: brightness(1.1);
 }
 
-/* --- Mobile Portrait Orientation Prompt (Hidden on Desktop & Landscape) --- */
-.orientation-pill {
-  display: none;
-  width: 100%;
-  max-width: 440px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 0 4px 0 12px;
-  min-height: 44px;
-  background: rgba(16, 36, 82, 0.85);
-  border: 1.5px solid #3d69c2;
-  border-radius: 8px;
-  color: #cbe3ff;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-}
-
-.orientation-icon {
-  font-size: 16px;
-  color: var(--apa-gold);
-  flex-shrink: 0;
-}
-
-.orientation-text {
-  flex: 1;
-  min-width: 0;
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.orientation-dismiss {
-  appearance: none;
-  min-width: 44px;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  color: #9ec0f5;
-  font-family: inherit;
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.orientation-dismiss:active {
-  color: #ffffff;
-}
-
-/* --- Main Arcade Screen Bezel --- */
+/* --- Main Vertical 9:16 Arcade Screen Bezel --- */
 .screen-bezel {
   flex: 1 1 auto;
   width: 100%;
@@ -197,26 +139,36 @@ button:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6px;
+  padding: 5px;
   background: linear-gradient(180deg, #161f33 0%, #0b101d 100%);
-  border: 3px solid #293957;
-  border-radius: 10px;
+  border: 2.5px solid #293957;
+  border-radius: 12px;
   box-shadow:
-    inset 0 0 24px rgba(0, 0, 0, 0.85),
+    inset 0 0 22px rgba(0, 0, 0, 0.85),
     0 10px 32px rgba(0, 0, 0, 0.7);
+}
+
+.bezel-stage {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
 }
 
 .crt-frame {
   position: relative;
-  aspect-ratio: 16 / 9;
-  width: 100%;
-  max-height: 100%;
-  max-width: calc((100dvh - 116px - var(--safe-top) - var(--safe-bottom)) * 16 / 9);
+  aspect-ratio: 9 / 16;
+  width: min(100cqw, calc(100cqh * 9 / 16));
+  height: min(100cqh, calc(100cqw * 16 / 9));
   background: #000;
   border: 2px solid #04060c;
-  border-radius: 6px;
+  border-radius: 8px;
   overflow: hidden;
-  box-shadow: 0 0 28px rgba(20, 82, 184, 0.22);
+  box-shadow: 0 0 28px rgba(20, 82, 184, 0.24);
   contain: layout style paint;
 }
 
@@ -250,10 +202,10 @@ button:focus-visible {
       to bottom,
       rgba(0, 0, 0, 0) 0px,
       rgba(0, 0, 0, 0) 2px,
-      rgba(0, 0, 0, 0.24) 2px,
-      rgba(0, 0, 0, 0.24) 4px
+      rgba(0, 0, 0, 0.22) 2px,
+      rgba(0, 0, 0, 0.22) 4px
     );
-  opacity: 0.9;
+  opacity: 0.88;
 }
 
 .crt-vignette {
@@ -263,7 +215,7 @@ button:focus-visible {
   background: radial-gradient(
     ellipse at center,
     rgba(0, 0, 0, 0) 64%,
-    rgba(0, 0, 0, 0.36) 100%
+    rgba(0, 0, 0, 0.34) 100%
   );
 }
 
@@ -271,20 +223,18 @@ button:focus-visible {
   display: none !important;
 }
 
-/* --- Simplified Retro Arcade Start Menu Overlay (Centered under left-shifted title: cx=314) --- */
+/* --- Simplified Vertical Start Menu Overlay (Lower Thumb Zone) --- */
 .start-menu-overlay {
   position: absolute;
-  left: 49.65%;
-  top: 55.5%;
-  width: 31.5%;
-  height: 38%;
+  left: 9%;
+  right: 9%;
+  bottom: 2.6%;
   z-index: 6;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  justify-content: center;
-  gap: clamp(8px, 1.1vw, 12px);
-  padding: clamp(4px, 0.7vw, 8px) 0;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .menu-start-btn {
@@ -292,31 +242,30 @@ button:focus-visible {
   appearance: none;
   width: 100%;
   min-width: 44px;
-  min-height: 44px;
-  padding: clamp(8px, 1.15vw, 12px) 14px;
+  min-height: 48px;
+  padding: 10px 14px;
   font-family: inherit;
-  font-size: clamp(13px, 1.8vw, 19px);
+  font-size: clamp(16px, 4.4vw, 20px);
   font-weight: 900;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.16em;
   color: #fff8c4;
   background: linear-gradient(180deg, #ef3b31 0%, #c41d15 55%, #8f110b 100%);
   border: 2px solid #ffd447;
-  border-radius: 6px;
+  border-radius: 8px;
   text-shadow: 0 2px 0 #4d0805;
   box-shadow:
     inset 0 2px 0 rgba(255, 255, 255, 0.3),
     0 3px 0 #470704,
-    0 0 12px rgba(239, 59, 49, 0.45);
+    0 0 14px rgba(239, 59, 49, 0.45);
   cursor: pointer;
   transition: transform 0.08s ease, filter 0.12s ease;
 }
 
-/* GPU-composited opacity glow pulse (avoids main-thread box-shadow repaints on mobile) */
 .menu-start-btn::after {
   content: "";
   position: absolute;
   inset: -3px;
-  border-radius: 7px;
+  border-radius: 9px;
   box-shadow: 0 0 18px rgba(255, 212, 71, 0.85);
   opacity: 0.35;
   pointer-events: none;
@@ -331,10 +280,12 @@ button:focus-visible {
 }
 
 .menu-start-btn.compact {
+  flex: 1.5;
   width: auto;
-  min-height: 44px;
-  padding: 8px clamp(14px, 2vw, 22px);
-  font-size: clamp(12px, 1.3vw, 14px);
+  min-height: 46px;
+  padding: 8px 12px;
+  font-size: clamp(13px, 3.6vw, 15px);
+  letter-spacing: 0.12em;
 }
 
 .menu-start-btn.compact::after {
@@ -354,16 +305,16 @@ button:focus-visible {
 .menu-sub-btn {
   appearance: none;
   min-width: 44px;
-  min-height: 44px;
-  padding: clamp(6px, 0.9vw, 10px) 12px;
+  min-height: 42px;
+  padding: 8px 12px;
   font-family: inherit;
-  font-size: clamp(11px, 1.15vw, 13px);
+  font-size: clamp(12px, 3.2vw, 13px);
   font-weight: 800;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   color: #e4f0ff;
   background: linear-gradient(180deg, #1d4da3 0%, #102d66 100%);
   border: 1.5px solid #5994ff;
-  border-radius: 6px;
+  border-radius: 8px;
   text-shadow: 0 1px 0 #07132e;
   box-shadow: 0 2px 0 #081736;
   cursor: pointer;
@@ -377,42 +328,47 @@ button:focus-visible {
 }
 
 .menu-sub-btn.compact-sub {
-  min-height: 44px;
-  padding: 8px clamp(14px, 1.8vw, 20px);
-  font-size: clamp(11px, 1.25vw, 13px);
+  flex: 1;
+  min-height: 46px;
+  padding: 8px 10px;
+  font-size: clamp(12px, 3.2vw, 14px);
 }
 
 .menu-meta-row {
   text-align: center;
-  font-size: clamp(10px, 1.1vw, 12px);
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.14em;
   color: #82d4ff;
   text-shadow: 0 1px 0 #040914;
+  padding-top: 2px;
 }
 
-/* --- Explainer Video Skip Button (Bottom-center of screen) --- */
+/* --- Explainer Video Skip Button (Bottom Thumb Reach) --- */
 .explainer-overlay {
   position: absolute;
-  left: 50%;
-  bottom: 2.2%;
-  transform: translateX(-50%);
+  left: 14%;
+  right: 14%;
+  bottom: 2.6%;
   z-index: 7;
+  display: flex;
+  justify-content: center;
 }
 
 .skip-video-btn {
   appearance: none;
-  min-width: 84px;
-  min-height: 44px;
-  padding: 6px 18px;
+  width: 100%;
+  max-width: 220px;
+  min-height: 46px;
+  padding: 8px 18px;
   font-family: inherit;
-  font-size: clamp(11px, 1.15vw, 13px);
+  font-size: 14px;
   font-weight: 900;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   color: #fff8c4;
   background: linear-gradient(180deg, #e8352b 0%, #a81710 100%);
   border: 1.5px solid #ffd447;
-  border-radius: 6px;
+  border-radius: 8px;
   box-shadow: 0 2px 0 #4d0805;
   cursor: pointer;
   transition: transform 0.08s ease, filter 0.12s ease;
@@ -424,21 +380,20 @@ button:focus-visible {
   filter: brightness(1.1);
 }
 
-/* --- Results Screen Action Overlay --- */
+/* --- Results Screen Action Overlay (Lower Thumb Zone inside Results Card) --- */
 .results-menu-overlay {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 5.2%;
+  left: 7.5%;
+  right: 7.5%;
+  bottom: 4.6%;
   z-index: 6;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  padding: 0 12px;
+  gap: 8px;
 }
 
-/* --- Minimal Footer Controls --- */
+/* --- Footer: Desktop Compact Hint + Ergonomic 1-Hand Thumb Pad --- */
 .cabinet-footer {
   width: 100%;
   flex-shrink: 0;
@@ -452,8 +407,8 @@ button:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px 10px;
+  gap: 8px;
+  padding: 2px 0;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -477,71 +432,114 @@ button:focus-visible {
   color: #3a4f78;
 }
 
+/* --- 1-Hand Ergonomic Thumb Trackpad (Visible during Active Play on Mobile / Vertical Viewports) --- */
 .mobile-controls {
   display: none;
-  flex-direction: column;
   width: 100%;
-  max-width: 440px;
-  gap: 8px;
   align-items: center;
+  justify-content: center;
 }
 
-.mobile-touch-hint {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: #8ab8ff;
-  text-align: center;
-}
-
-.mobile-pad-row {
-  display: flex;
+.thumb-pad {
+  position: relative;
   width: 100%;
-  gap: 12px;
-  align-items: center;
-}
-
-.touch-pad-btn,
-.touch-throw-btn {
-  appearance: none;
-  min-width: 44px;
-  min-height: 54px;
-  font-family: inherit;
-  font-weight: 900;
-  color: #fff;
-  border-radius: 10px;
-  cursor: pointer;
+  height: 84px;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(28, 85, 184, 0.24) 0%, rgba(10, 21, 48, 0.92) 72%),
+    linear-gradient(180deg, #12244a 0%, #091329 100%);
+  border: 2px solid #3d6ac2;
+  box-shadow:
+    inset 0 2px 10px rgba(0, 0, 0, 0.6),
+    0 3px 0 #070f21;
+  overflow: hidden;
   touch-action: none;
-  transition: transform 0.06s ease, filter 0.08s ease;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
 
-.touch-pad-btn {
-  width: 72px;
-  font-size: 28px;
-  line-height: 1;
-  background: linear-gradient(180deg, #244075 0%, #101d38 100%);
-  border: 2px solid #527ed1;
-  box-shadow: 0 3px 0 #091224;
+.thumb-pad.is-aiming {
+  border-color: var(--apa-gold);
+  box-shadow:
+    inset 0 0 18px rgba(255, 212, 71, 0.18),
+    0 0 14px rgba(255, 212, 71, 0.28);
 }
 
-.touch-throw-btn {
-  flex: 1;
-  font-size: 15px;
-  letter-spacing: 0.14em;
-  background: linear-gradient(180deg, #ef3d33 0%, #a81911 100%);
+.thumb-pad-guides {
+  position: absolute;
+  inset: 10px 14px;
+  border: 1px dashed rgba(130, 184, 255, 0.22);
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.thumb-pad-guides::before,
+.thumb-pad-guides::after {
+  content: "";
+  position: absolute;
+  background: rgba(130, 184, 255, 0.18);
+}
+
+.thumb-pad-guides::before {
+  left: 50%;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  transform: translateX(-50%);
+}
+
+.thumb-pad-guides::after {
+  top: 50%;
+  left: 12px;
+  right: 12px;
+  height: 1px;
+  transform: translateY(-50%);
+}
+
+.thumb-pad-label {
+  position: relative;
+  z-index: 1;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #9ec8ff;
+  text-shadow: 0 1px 2px #040914;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.thumb-pad.has-interacted .thumb-pad-label {
+  opacity: 0.42;
+}
+
+.thumb-pad.is-aiming .thumb-pad-label {
+  opacity: 0.15;
+}
+
+.thumb-puck {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 240, 160, 0.95) 0%, rgba(239, 59, 49, 0.85) 58%, rgba(239, 59, 49, 0) 100%);
   border: 2px solid #ffd447;
-  box-shadow: 0 3px 0 #4d0805;
+  box-shadow: 0 0 14px rgba(255, 212, 71, 0.85);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition: opacity 0.1s ease;
 }
 
-.touch-pad-btn:active,
-.touch-pad-btn.is-pressed,
-.touch-throw-btn:active,
-.touch-throw-btn.is-pressed {
-  transform: translateY(2px);
-  filter: brightness(1.16);
+.thumb-pad.is-aiming .thumb-puck {
+  opacity: 1;
 }
 
-/* Hover states strictly scoped to fine-pointer hover-capable devices (prevents sticky hover on touchscreens) */
+/* Hover states strictly scoped to fine-pointer hover-capable devices */
 @media (hover: hover) and (pointer: fine) {
   .topbar-btn:hover {
     background: linear-gradient(180deg, #25478c 0%, #142a57 100%);
@@ -562,7 +560,6 @@ button:focus-visible {
   }
 }
 
-/* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
   .menu-start-btn::after {
     animation: none;
@@ -571,193 +568,52 @@ button:focus-visible {
 }
 
 /* ==========================================================================
-   TOUCH & COMPACT MOBILE LAYOUTS
+   MOBILE & VERTICAL 1-HAND TOUCH LAYOUT
    ========================================================================== */
 
-@media (pointer: coarse), (max-width: 760px) {
-  .control-hints {
-    display: none;
-  }
-}
-
-/* --- Mobile Portrait (e.g. 390x844 iPhone, 360x800 Android) --- */
-@media (max-width: 760px) and (orientation: portrait) {
+@media (pointer: coarse), (max-width: 600px) {
   .arcade-cabinet {
-    justify-content: flex-start;
-    padding-top: max(8px, var(--safe-top));
+    padding-top: max(6px, var(--safe-top));
     padding-right: max(6px, var(--safe-right));
-    padding-bottom: max(12px, var(--safe-bottom));
+    padding-bottom: max(10px, var(--safe-bottom));
     padding-left: max(6px, var(--safe-left));
-    gap: 8px;
-  }
-
-  .arcade-cabinet:not(.orientation-dismissed) .orientation-pill {
-    display: flex;
+    gap: 6px;
   }
 
   .screen-bezel {
-    flex: 1 1 auto;
-    flex-direction: column;
-    justify-content: center;
-    padding: 4px;
+    padding: 3px;
     border-width: 2px;
-    border-radius: 8px;
+    border-radius: 10px;
   }
 
-  /* Move overlays cleanly below the 16:9 canvas in portrait so 44px+ buttons never overlap canvas HUD/art */
-  .crt-frame {
-    aspect-ratio: auto;
-    max-width: 100%;
-    max-height: 100%;
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
-    overflow: visible;
-    contain: none;
+  .control-hints {
+    display: none;
   }
 
-  .crt-screen {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 16 / 9;
-    border: 1px solid #04060c;
-    border-radius: 6px;
-    box-shadow: 0 0 24px rgba(20, 82, 184, 0.24);
-  }
-
-  .start-menu-overlay {
-    position: static;
-    width: 100%;
-    max-width: 360px;
-    height: auto;
-    margin-top: 16px;
-    padding: 0;
-    gap: 12px;
-  }
-
-  .menu-start-btn {
-    min-height: 52px;
-    font-size: 17px;
-  }
-
-  .menu-sub-btn {
-    min-height: 48px;
-    font-size: 13px;
-  }
-
-  .menu-meta-row {
-    font-size: 12px;
-    margin-top: 2px;
-  }
-
-  .explainer-overlay {
-    position: static;
-    transform: none;
-    width: 100%;
-    max-width: 360px;
-    margin-top: 14px;
-    display: flex;
-    justify-content: center;
-  }
-
-  .skip-video-btn {
-    width: 100%;
-    min-height: 48px;
-    font-size: 14px;
-  }
-
-  .results-menu-overlay {
-    position: static;
-    width: 100%;
-    max-width: 360px;
-    margin-top: 14px;
-    padding: 0;
-    gap: 12px;
-  }
-
-  .results-menu-overlay .menu-start-btn.compact,
-  .results-menu-overlay .menu-sub-btn.compact-sub {
-    flex: 1;
-    min-height: 50px;
-    font-size: 13px;
-    padding: 10px 12px;
-  }
-
-  /* Show ergonomic mobile thumb deck during active play states */
+  /* Show ergonomic 1-hand thumb trackpad during active gameplay */
   .arcade-cabinet[data-state="READY"] .mobile-controls,
   .arcade-cabinet[data-state="PLAYING"] .mobile-controls,
   .arcade-cabinet[data-state="TIMEUP"] .mobile-controls {
     display: flex;
   }
-
-  .cabinet-footer {
-    margin-top: auto;
-  }
 }
 
-/* --- Mobile Landscape (e.g. 844x390 iPhone landscape, short viewports) --- */
-@media (max-height: 520px) and (orientation: landscape) {
-  .arcade-cabinet {
-    padding-top: max(6px, var(--safe-top));
-    padding-right: max(8px, var(--safe-right));
-    padding-bottom: max(6px, var(--safe-bottom));
-    padding-left: max(8px, var(--safe-left));
-    gap: 4px;
-  }
-
-  .orientation-pill {
-    display: none !important;
-  }
-
-  /* Float slim 44x44px topbar buttons in safe margins so canvas maximizes full 100dvh height */
+/* Compact short mobile screens (e.g. iPhone SE 375x667) */
+@media (max-height: 700px) and (pointer: coarse), (max-height: 700px) and (max-width: 600px) {
   .cabinet-topbar {
-    position: fixed;
-    top: max(6px, var(--safe-top));
-    left: max(8px, var(--safe-left));
-    right: max(8px, var(--safe-right));
-    width: auto;
-    pointer-events: none;
+    min-height: 34px;
   }
-
-  .cabinet-topbar .topbar-btn {
-    pointer-events: auto;
-    background: rgba(14, 29, 61, 0.85);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
+  .topbar-btn {
+    min-height: 34px;
+    font-size: 10px;
   }
-
-  .screen-bezel {
-    padding: 4px;
-    border-width: 2px;
+  .thumb-pad {
+    height: 72px;
   }
-
-  .crt-frame {
-    max-width: calc((100dvh - 24px - var(--safe-top) - var(--safe-bottom)) * 16 / 9);
+  .menu-start-btn {
+    min-height: 44px;
   }
-
-  .start-menu-overlay {
-    top: 52%;
-    height: 44%;
-    gap: 6px;
-    padding: 0;
-  }
-
-  .start-menu-overlay .menu-meta-row {
-    display: none;
-  }
-
-  .results-menu-overlay {
-    bottom: 2.5%;
-    gap: 10px;
-  }
-
-  .cabinet-footer {
-    display: none;
+  .menu-sub-btn {
+    min-height: 38px;
   }
 }
