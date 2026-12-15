@@ -1038,6 +1038,185 @@ class TerminalWindowPane {
   }
 }
 
+// --- 2-Hit Destructible "DEPART" FIDs Sign (1st Hit: Falls Crooked; 2nd Hit: Falls on the Ground!) ---
+class DepartSign {
+  constructor() {
+    this.x = 111;
+    this.y = 104;
+    this.w = 48;
+    this.h = 42;
+    this.cx = this.x + this.w / 2; // 135
+    this.cy = this.y + this.h / 2; // 125
+    this.stage = 0;       // 0 = intact, 1 = hanging crooked, 2 = falling/fallen on floor
+    this.hitCooldown = 0;
+    this.crookedDir = 1;
+    this.targetRot = 0;
+    this.rot = 0;
+    this.vrot = 0;
+    this.vx = 0;
+    this.vy = 0;
+    this.bounced = false;
+    this.landed = false;
+    this.stageAge = 0;
+  }
+
+  canHit() {
+    return this.stage < 2 && this.hitCooldown <= 0;
+  }
+
+  hit(projX) {
+    if (!this.canHit()) return 0;
+
+    if (this.stage === 0) {
+      // 1st Hit: Breaks loose on one bracket & swings crooked on the pillar!
+      this.stage = 1;
+      this.stageAge = 0;
+      this.hitCooldown = 0.22;
+      this.crookedDir = projX >= this.cx ? 1 : -1;
+      this.targetRot = this.crookedDir * 0.27;
+      this.vrot = this.crookedDir * 3.6;
+      return 1;
+    }
+
+    // 2nd Hit: Snaps off completely and falls down to the concourse floor!
+    this.stage = 2;
+    this.stageAge = 0;
+    this.vy = -34;
+    this.vx = projX >= this.cx ? -16 : 16;
+    this.vrot = projX >= this.cx ? -2.6 : 2.6;
+    return 2;
+  }
+
+  update(dt) {
+    if (this.hitCooldown > 0) this.hitCooldown = Math.max(0, this.hitCooldown - dt);
+    if (this.stage === 0) return;
+
+    this.stageAge += dt;
+
+    if (this.stage === 1) {
+      // Damped pendulum wobble settling into a crooked hang (~15.5 deg) & sagging slightly
+      const spring = (this.targetRot - this.rot) * 34;
+      this.vrot = (this.vrot + spring * dt) * Math.pow(0.08, dt);
+      this.rot += this.vrot * dt;
+      const targetCy = 131;
+      this.cy += (targetCy - this.cy) * Math.min(1, dt * 14);
+      const targetCx = 135 + this.crookedDir * 3;
+      this.cx += (targetCx - this.cx) * Math.min(1, dt * 14);
+      return;
+    }
+
+    if (this.stage === 2 && !this.landed) {
+      this.vy += 460 * dt;
+      this.cx += this.vx * dt;
+      this.cy += this.vy * dt;
+      this.rot += this.vrot * dt;
+
+      // Keep fallen board near the central pillar concourse area
+      this.cx = Math.max(104, Math.min(166, this.cx));
+
+      // Floor impact right on the concourse floor (y ≈ 197 so bottom edge rests around y=218)
+      if (this.cy >= 197) {
+        this.cy = 197;
+        if (!this.bounced) {
+          this.bounced = true;
+          this.vy = -82;
+          this.vx *= 0.45;
+          this.vrot *= -0.35;
+        } else {
+          this.vy = 0;
+          this.vx = 0;
+          this.vrot = 0;
+          this.rot = this.rot >= 0 ? 0.16 : -0.16;
+          this.landed = true;
+        }
+      }
+    }
+  }
+
+  draw(ctx, fidsRows, fidsScroll, isUrgent, nowSec) {
+    const px = (x, y, w, h, c) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    };
+
+    // Dangling broken power wire from wall socket when crooked or fallen!
+    if (this.stage >= 1) {
+      ctx.strokeStyle = '#141a26';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(135, 127);
+      if (this.stage === 1) {
+        ctx.quadraticCurveTo(135 - this.crookedDir * 6, 136, this.cx, this.cy);
+      } else {
+        const sway = Math.sin(nowSec * 5) * 3;
+        ctx.quadraticCurveTo(135 + sway, 144, 134 + sway * 1.4, 156);
+      }
+      ctx.stroke();
+    }
+
+    ctx.save();
+    ctx.translate(Math.round(this.cx), Math.round(this.cy));
+    if (this.stage >= 1) ctx.rotate(this.rot);
+
+    // Ground shadow once fallen onto concourse floor
+    if (this.landed) {
+      ctx.fillStyle = 'rgba(0, 8, 24, 0.36)';
+      ctx.fillRect(-25, 19, 50, 5);
+    }
+
+    // FIDs Monitor Housing (48x42 centered at 0,0 -> -24..-21)
+    px(-24, -21, 48, 42, '#0a101f');
+    px(-23, -20, 46, 8, '#143b82');
+
+    // Screen glitch/flicker when crooked or damaged on ground
+    const screenOn =
+      this.stage === 0 ||
+      (this.stage === 1 && (Math.sin(nowSec * 29) > -0.78)) ||
+      (this.stage === 2 && !this.landed) ||
+      (this.landed && Math.floor(nowSec * 3.5) % 4 === 0);
+
+    drawPixelText(ctx, 'DEPART', 0, -19, {
+      scale: 1,
+      color: screenOn ? '#ffd84d' : '#5e5530',
+      align: 'center',
+    });
+
+    const startRow = Math.floor(fidsScroll) % fidsRows.length;
+    for (let i = 0; i < 3; i++) {
+      const row = fidsRows[(startRow + i) % fidsRows.length];
+      const ry = -10 + i * 10;
+      px(-23, ry - 1, 46, 9, i % 2 === 0 ? '#0d1b36' : '#11254a');
+      if (screenOn) {
+        drawPixelText(ctx, row.flt.slice(2), -22, ry, {
+          scale: 1,
+          color: this.stage === 2 ? '#4d82a8' : '#7cd4ff',
+        });
+        const statusTxt = isUrgent ? (Math.floor(nowSec * 6) % 2 === 0 ? 'FNL' : 'NOW') : row.dst;
+        drawPixelText(ctx, statusTxt, 22, ry, {
+          scale: 1,
+          color: isUrgent ? '#ff5952' : this.stage === 2 ? '#a68c32' : '#ffd84d',
+          align: 'right',
+        });
+      }
+    }
+
+    // Cracked monitor glass line once fallen to the ground!
+    if (this.stage === 2) {
+      ctx.strokeStyle = 'rgba(215, 240, 255, 0.72)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-16, -12);
+      ctx.lineTo(-4, 0);
+      ctx.lineTo(14, -6);
+      ctx.moveTo(-4, 0);
+      ctx.lineTo(8, 16);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+}
+
 Object.assign(window.APA, {
   AIM_BOUNDS,
   LANES,
@@ -1051,5 +1230,6 @@ Object.assign(window.APA, {
   JetCoffeeSign,
   AirportTrashCan,
   TerminalWindowPane,
+  DepartSign,
 });
 })();

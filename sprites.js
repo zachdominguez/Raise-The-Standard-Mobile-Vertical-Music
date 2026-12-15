@@ -1549,17 +1549,19 @@ function buildTerminalBackground(includeSignText = true) {
   px(ctx, 10, 197, 70, 3, '#ba7c47');
   px(ctx, 33, 193, 5, 4, '#ffffff'); // cup on counter
 
-  // Central Concourse Pillar with Live FIDs Departure Board Housing (x: 108..162)
+  // Central Concourse Pillar (bare mounting brackets & power socket behind dynamic 2-hit DepartSign!)
   const pxX = 107;
   px(ctx, pxX, 59, 56, 155, '#34425c');
   px(ctx, pxX + 2, 59, 52, 155, '#5a6c8c');
   px(ctx, pxX + 4, 59, 6, 155, '#7c90b3'); // highlight
-  // FIDs Screen Frame
-  px(ctx, pxX + 4, 104, 48, 42, '#0a101f');
-  px(ctx, pxX + 5, 105, 46, 8, '#143b82');
-  if (includeSignText) {
-    drawPixelText(ctx, 'DEPART', pxX + 28, 106, { scale: 1, color: '#ffd84d', align: 'center' });
-  }
+  // Bare mounting rail, left/right wall brackets & dark wall cable box (revealed when DEPART sign tilts or falls!)
+  px(ctx, pxX + 9, 108, 38, 3, '#384661');
+  px(ctx, pxX + 10, 106, 5, 6, '#879ab5');  // top-left mounting bracket
+  px(ctx, pxX + 41, 106, 5, 6, '#879ab5');  // top-right mounting bracket
+  px(ctx, pxX + 22, 122, 12, 10, '#222d42'); // recessed wall power/data outlet
+  px(ctx, pxX + 25, 125, 6, 4, '#0f1626');
+  px(ctx, pxX + 10, 139, 5, 4, '#6b7d99');  // lower-left support tab
+  px(ctx, pxX + 41, 139, 5, 4, '#6b7d99');  // lower-right support tab
 
   // Right-side Gate Seating Row (Steel & Navy Airport Bench, x: 174..232)
   const bx = 174;

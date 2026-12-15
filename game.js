@@ -22,6 +22,7 @@ const {
   JetCoffeeSign,
   AirportTrashCan,
   TerminalWindowPane,
+  DepartSign,
   IntroScreen,
   ExplainerVideo,
 } = window.APA;
@@ -92,6 +93,7 @@ class APARaiseTheStandardGame {
     this.particles = [];
     this.plants = [new PottedPlant(88), new PottedPlant(244)];
     this.coffeeSign = new JetCoffeeSign();
+    this.departSign = new DepartSign();
     this.trashCans = [new AirportTrashCan(135)];
     this.windowPanes = this._createWindowPanes();
     this.spawnTimer = 0;
@@ -557,6 +559,7 @@ class APARaiseTheStandardGame {
     this.particles = [];
     this.plants = [new PottedPlant(88), new PottedPlant(244)];
     this.coffeeSign = new JetCoffeeSign();
+    this.departSign = new DepartSign();
     this.trashCans = [new AirportTrashCan(135)];
     this.windowPanes = this._createWindowPanes();
     this.spawnTimer = 0;
@@ -701,7 +704,19 @@ class APARaiseTheStandardGame {
 
     // 2. Destructible Back-Wall Props & Individual Breakable Windows (0 pts given or lost!)
     if (proj.alive && proj.z >= 0.84) {
-      // A. "JET COFFEE" Kiosk Sign
+      // A. "DEPART" Central Pillar Sign (1st hit: falls crooked; 2nd hit: falls on the ground!)
+      if (
+        this.departSign &&
+        this.departSign.canHit() &&
+        Math.abs(proj.x - this.departSign.cx) <= 27 &&
+        Math.abs(proj.y - this.departSign.cy) <= 23
+      ) {
+        proj.alive = false;
+        this._onDepartSignHit(proj.x, proj.y);
+        return;
+      }
+
+      // B. "JET COFFEE" Kiosk Sign
       if (
         this.coffeeSign &&
         !this.coffeeSign.fallen &&
@@ -715,7 +730,7 @@ class APARaiseTheStandardGame {
         return;
       }
 
-      // B. Central Airport Trash Can under DEPART pillar
+      // C. Central Airport Trash Can under DEPART pillar
       for (const can of this.trashCans) {
         if (can.hitState) continue;
         if (Math.abs(proj.x - can.cx) <= 13 && proj.y >= 192 && proj.y <= 218) {
@@ -725,7 +740,7 @@ class APARaiseTheStandardGame {
         }
       }
 
-      // C. Potted Palm Plants
+      // D. Potted Palm Plants
       for (const plant of this.plants) {
         if (plant.broken) continue;
         if (Math.abs(proj.x - plant.cx) <= 13 && proj.y >= 178 && proj.y <= 218) {
@@ -735,7 +750,7 @@ class APARaiseTheStandardGame {
         }
       }
 
-      // D. Individual Breakable Terminal Windows (0 points, streak untouched!)
+      // E. Individual Breakable Terminal Windows (0 points, streak untouched!)
       for (const pane of this.windowPanes) {
         if (pane.broken) continue;
         if (pane.contains(proj.x, proj.y)) {
@@ -744,6 +759,33 @@ class APARaiseTheStandardGame {
           return;
         }
       }
+    }
+  }
+
+  _onDepartSignHit(hx, hy) {
+    const newStage = this.departSign.hit(hx);
+    if (!newStage) return;
+    // 1st hit: falls crooked; 2nd hit: falls onto the concourse floor — 0 pts, streak untouched!
+    this.audio.playSignFall();
+    if (newStage === 2) {
+      this.screenShake = Math.max(this.screenShake, 0.12);
+    }
+
+    // Electrical monitor sparks & metallic mounting bracket flecks!
+    const cols = ['#ffd84d', '#7cd4ff', '#ffffff', '#8c9eb5'];
+    const count = newStage === 2 ? 16 : 10;
+    for (let i = 0; i < count; i++) {
+      this.particles.push(
+        new Particle(
+          hx + (Math.random() - 0.5) * 26,
+          hy + (Math.random() - 0.5) * 18,
+          (Math.random() - 0.5) * 95,
+          -28 - Math.random() * 52,
+          cols[i % cols.length],
+          2,
+          0.48 + Math.random() * 0.15
+        )
+      );
     }
   }
 
@@ -1171,6 +1213,7 @@ class APARaiseTheStandardGame {
       for (const wp of this.windowPanes) wp.update(dt);
       for (const pl of this.plants) pl.update(dt);
       if (this.coffeeSign) this.coffeeSign.update(dt);
+      if (this.departSign) this.departSign.update(dt);
       for (const tc of this.trashCans) tc.update(dt);
       for (const fp of this.floorProps) fp.update(dt);
       this._compactAlive(this.floorProps);
@@ -1194,6 +1237,7 @@ class APARaiseTheStandardGame {
       for (const wp of this.windowPanes) wp.update(dt);
       for (const pl of this.plants) pl.update(dt);
       if (this.coffeeSign) this.coffeeSign.update(dt);
+      if (this.departSign) this.departSign.update(dt);
       for (const tc of this.trashCans) tc.update(dt);
       for (const pop of this.popups) pop.update(dt);
       for (const pt of this.particles) pt.update(dt);
@@ -1289,10 +1333,13 @@ class APARaiseTheStandardGame {
     // 2b. Individual Breakable Terminal Window Panes (glass glint / shattered cracks & shards!)
     for (const wp of this.windowPanes) wp.draw(ctx);
 
-    // 2c. Destructible Back-Wall Props (Potted Palms, JET COFFEE Sign, Trash Can)
+    // 2c. Destructible Back-Wall Props (Potted Palms, JET COFFEE Sign, Trash Can, 2-Hit DEPART Sign)
     for (const pl of this.plants) pl.draw(ctx);
     if (this.coffeeSign) this.coffeeSign.draw(ctx);
     for (const tc of this.trashCans) tc.draw(ctx);
+    if (this.departSign) {
+      this.departSign.draw(ctx, this.fidsRows, this.fidsScroll, this.finalCallTriggered, this.nowSec);
+    }
 
     // 3. Depth-Sorted 5-Lane World (Back -> Front: Spills, Enlarged Characters, Projectiles!)
     const numLanes = LANES.length;
@@ -1400,27 +1447,6 @@ class APARaiseTheStandardGame {
     ctx.fillRect(tx + 1, 168, 3, 2);
     ctx.fillRect(tx + 7, 168, 3, 2);
     ctx.restore();
-
-    // Live Glowing Blue/Amber FIDs Departure Board on Central Pillar (x: 107)
-    const bx = 107;
-    const startRow = Math.floor(this.fidsScroll) % this.fidsRows.length;
-    for (let i = 0; i < 3; i++) {
-      const row = this.fidsRows[(startRow + i) % this.fidsRows.length];
-      const ry = 115 + i * 10;
-      const isUrgent = this.finalCallTriggered;
-      ctx.fillStyle = i % 2 === 0 ? '#0d1b36' : '#11254a';
-      ctx.fillRect(bx + 5, ry - 1, 46, 9);
-      drawPixelText(ctx, row.flt.slice(2), bx + 6, ry, {
-        scale: 1,
-        color: '#7cd4ff',
-      });
-      const statusTxt = isUrgent ? (Math.floor(this.nowSec * 6) % 2 === 0 ? 'FNL' : 'NOW') : row.dst;
-      drawPixelText(ctx, statusTxt, bx + 50, ry, {
-        scale: 1,
-        color: isUrgent ? '#ff5952' : '#ffd84d',
-        align: 'right',
-      });
-    }
   }
 
   _renderAimReticle(ctx) {
